@@ -24,13 +24,13 @@ jobs:
           "$RUNNER_TEMP/set-decor-check/node_modules/.bin/playwright" install --with-deps chromium
       - name: Check desktop and mobile wizard
         run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 &
           node <<'JS'
           const assert = require('node:assert/strict');
           const path = require('node:path');
-          const { pathToFileURL } = require('node:url');
           const { readFile } = require('node:fs/promises');
           const { chromium } = require(path.join(process.env.RUNNER_TEMP, 'set-decor-check/node_modules/playwright'));
-          const address = pathToFileURL(path.resolve('set-decor-preview/index.html')).href;
+          const address = 'http://127.0.0.1:4173/set-decor-preview/';
 
           async function checkPage(page) {
             const metrics = await page.evaluate(async () => {
@@ -56,8 +56,11 @@ jobs:
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));
             await page.goto(address);
+            await page.locator('.hero').waitFor();
             await checkPage(page);
             await page.locator('.hero [data-go="start"]').click();
+            assert.equal(await page.locator('.tone').count(), 25);
+            assert.equal(await page.locator('.tone img').count(), 0);
             await page.locator('[data-tone="green-tea"]').click();
             const next = () => page.locator('.step-actions [data-go="next"]').click();
             await next();
@@ -73,13 +76,20 @@ jobs:
             await cards.nth(2).locator('[data-select]').click();
             assert.equal(await cards.nth(2).locator('[data-select]').getAttribute('aria-pressed'), 'true');
             await next();
-            await page.locator('[data-select]').first().click();
-            await page.locator('[data-panel="presidium-wishes"] summary').click();
+            assert.equal(await page.getByRole('heading', { name: 'Дополнительный декор' }).count(), 1);
+            await page.locator('[data-select^="backdrop-"]').first().click();
+            await next();
+            await page.locator('[data-select^="presidium-linen-"]').first().click();
+            await next();
+            await page.locator('[data-select^="presidium-floral-"]').first().click();
             await page.locator('[data-note="drape"]').fill('Уточнить оттенок');
             await next();
+            assert.equal(await page.locator('[data-select^="T"]').count(), 25);
             await page.locator('[data-tab="napkins"]').click();
+            assert.equal(await page.locator('[data-select^="N"]').count(), 35);
             await page.locator('[data-select="N31"]').click();
-            await checkPage(page);
+            await page.locator('[data-tab="tablecloths"]').click();
+            assert.equal(await page.locator('[data-select^="TC"]').count(), 25);
             await next();
             await page.locator('[data-field="guests"]').fill('67');
             assert.match(await page.locator('#counts').innerText(), /7 столов/);
@@ -88,10 +98,11 @@ jobs:
               page.waitForEvent('download'),
               page.locator('[data-download]').click(),
             ]);
-            const text = await readFile(await download.path(), 'utf8');
-            for (const expected of [/Анна и Александр/, /Зелёный чай/i, /Запасной вариант/, /Уточнить оттенок/]) {
-              assert.match(text, expected);
-            }
+            const png = await readFile(await download.path());
+            assert.equal(png.subarray(1, 4).toString(), 'PNG');
+            assert.equal(png.readUInt32BE(16), 1080);
+            assert(png.readUInt32BE(20) > 700);
+            assert(download.suggestedFilename().endsWith('.png'));
             await page.getByRole('button', { name: 'Изменить: Церемония' }).click();
             assert.match(await page.locator('h1').innerText(), /Зона церемонии/);
             await page.locator('.step-tab[data-go="4"]').click();

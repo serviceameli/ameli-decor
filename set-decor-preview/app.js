@@ -3,28 +3,34 @@
 const catalog = window.SET_DECOR_CATALOG;
 const main = document.querySelector("#main");
 const steps = ["Палитра", "Церемония", "Президиум", "Гостевые столы", "Ваш выбор"];
+const presidiumParts = ["presidiumBackdrops", "presidiumLinens", "presidiumFlorals"];
 const sectionNames = {
-  ceremony: "Церемония", presidium: "Президиум", guestSets: "Готовый сет",
+  ceremony: "Церемония", presidiumBackdrops: "Задник", presidiumLinens: "Скатерть президиума",
+  presidiumFlorals: "Цветочная композиция", guestSets: "Готовый сет",
   compositions: "Композиции", napkins: "Салфетки", tablecloths: "Скатерти",
 };
 const guestTabs = ["guestSets", "compositions", "napkins", "tablecloths"];
 const formKeys = ["names", "date", "venue", "guests", "comment"];
-const wishParts = { backdrop: "Задник", drape: "Драпировка стола", flowers: "Флористика" };
 const storeKey = "set-decor-local-preview-v1";
 const state = {
   step: -1, reached: 0, colors: [], undecided: false, family: "",
   active: {}, choices: {}, extras: {}, notes: {}, form: {}, filters: {}, expanded: {},
   tab: catalog.guestSets?.length ? "guestSets" : "compositions",
+  presidiumTab: "presidiumBackdrops",
 };
 const shades = new Map(catalog.palette.flatMap(group => group.colors.map(color => [color.id, color])));
 const allItems = [
-  ...catalog.ceremony.flatMap(group => group.variants), ...catalog.presidium,
-  ...guestTabs.flatMap(key => catalog[key] || []), ...Object.values(catalog.extras).flat(),
+  ...catalog.ceremony.flatMap(group => group.variants),
+  ...catalog.presidiumBackdrops.flatMap(group => group.variants), ...catalog.presidiumLinens, ...catalog.presidiumFlorals,
+  ...guestTabs.flatMap(key => catalog[key] || []),
+  ...Object.values(catalog.extras).flatMap(list => list.flatMap(item => [item, ...(item.variants || [])])),
 ];
 const items = new Map(allItems.map(item => [item.id, item]));
 const photos = new Map([catalog.hero, ...catalog.portfolio].map(item => [item.id, item]));
 const sectionItems = {
-  ceremony: catalog.ceremony.flatMap(group => group.variants), presidium: catalog.presidium,
+  ceremony: catalog.ceremony.flatMap(group => group.variants),
+  presidiumBackdrops: catalog.presidiumBackdrops.flatMap(group => group.variants),
+  presidiumLinens: catalog.presidiumLinens, presidiumFlorals: catalog.presidiumFlorals,
   ...Object.fromEntries(guestTabs.map(key => [key, catalog[key] || []])),
 };
 
@@ -40,7 +46,7 @@ try {
   if (saved.extras) {
     for (const [key, options] of Object.entries(saved.extras)) {
       const list = catalog.extras[key];
-      if (list) state.extras[key] = options.filter(id => list.some(item => item.id === id));
+      if (list) state.extras[key] = options.filter(id => list.some(item => item.id === id || item.variants?.some(variant => variant.id === id)));
     }
   }
   state.undecided = Boolean(saved.undecided) && !state.colors.length;
@@ -78,15 +84,15 @@ function home() {
   const hero = catalog.hero;
   return `<section class="wrap hero">
     <div class="hero-copy">
-      <p class="kicker">Ameli Rental</p>
-      <h1 id="view-title" tabindex="-1">Свадебный<br>декор под ключ</h1>
+      <p class="kicker">Конструктор оформления</p>
+      <h1 id="view-title" tabindex="-1">Свадебный декор<br><em>под ключ</em></h1>
       <p>Оформляем церемонию, стол пары и гостевые столы. Соберите свой вариант из нашей коллекции и сохраните подборку для обсуждения с декоратором.</p>
       <div class="hero-actions">
         <button class="button" data-go="start">Собрать оформление <span aria-hidden="true">↗</span></button>
         <a class="plain" href="#portfolio">Посмотреть работы</a>
       </div>
     </div>
-    <figure>${image(hero, `fetchpriority="high" style="object-position:${attr(hero.position || "center")}"`)}<figcaption>${escapeHtml(hero.alt)} · Портфолио Ameli Rental</figcaption></figure>
+    <figure>${image(hero, `fetchpriority="high" style="object-position:${attr(hero.position || "center")}"`)}<figcaption>${escapeHtml(hero.alt)} · Портфолио Амели Декор</figcaption></figure>
   </section>
   <section class="how" id="how">
     <div class="wrap how-inner">
@@ -107,33 +113,43 @@ function home() {
 }
 
 function palette() {
-  const group = catalog.palette.find(item => item.id === state.family);
-  const visible = group?.colors || catalog.palette.flatMap(item => item.colors);
+  const active = catalog.palette.find(group => group.id === state.family);
+  const groups = active ? [active] : catalog.palette;
+  const selectedNames = state.colors.map(shadeName).join(" + ");
   return `<div class="pill-list" role="group" aria-label="Группы оттенков">
-    <button class="pill" data-family="" ${pressed(!group)}>Все оттенки</button>
-    ${catalog.palette.map(item => `<button class="pill" data-family="${attr(item.id)}" ${pressed(group?.id === item.id)}>${escapeHtml(item.label)}</button>`).join("")}
+    <button class="pill" data-family="" ${pressed(!active)}>Все оттенки</button>
+    ${catalog.palette.map(group => `<button class="pill" data-family="${attr(group.id)}" ${pressed(active?.id === group.id)}>${escapeHtml(group.label)}</button>`).join("")}
   </div>
-  <div class="palette-grid">${visible.map(color => {
-    const isSelected = state.colors.includes(color.id);
-    return `<button class="tone" data-tone="${attr(color.id)}" ${pressed(isSelected)} style="--tone:${attr(color.hex)}">
-      <span class="tone-visual">${color.image ? image(color, 'loading="lazy"') : ""}</span>
-      <span class="tone-copy">${dot(color)}${escapeHtml(color.label)}<span class="tone-check" aria-hidden="true">${isSelected ? "✓" : ""}</span></span></button>`;
-  }).join("")}</div>
   <div class="palette-options">
+    <p class="hint">${selectedNames ? "Выбрано: " + escapeHtml(selectedNames) : "Можно выбрать до двух оттенков."}</p>
     <button class="pill" data-undecided ${pressed(state.undecided)}>Подберём вместе</button>
-    <p class="hint">Оттенки на экране приблизительные. Цвет и наличие на дату уточним при согласовании.</p>
-  </div><p class="hint feedback" id="palette-limit" aria-live="polite"></p>`;
+  </div>
+  <p class="hint feedback" id="palette-limit" aria-live="polite"></p>
+  ${groups.map(group => `<section class="palette-family">
+    <h2>${escapeHtml(group.label)}</h2>
+    <div class="palette-grid">${group.colors.map(color => {
+      const checked = state.colors.includes(color.id);
+      return `<button class="tone" data-tone="${attr(color.id)}" ${pressed(checked)} style="--tone:${attr(color.hex)}">
+        <span class="tone-visual" aria-hidden="true">${checked ? '<span class="tone-check">✓</span>' : ""}</span>
+        <span class="tone-copy">${escapeHtml(color.label)}</span>
+      </button>`;
+    }).join("")}</div>
+  </section>`).join("")}
+  <p class="hint">На экране оттенки приблизительные. Цвет и наличие на дату уточним при согласовании.</p>`;
 }
-
 function matches(item) {
   return item.colors?.some(id => state.colors.includes(id));
+}
+
+function filterMode(key) {
+  return state.filters[key] || (guestTabs.includes(key) || key.startsWith("presidium") ? "all" : "match");
 }
 
 function filterControls(key) {
   if (!state.colors.length) return "";
   return `<div class="pill-list" role="group" aria-label="Фильтр вариантов">
-    <button class="pill" data-filter="${key}" data-mode="match" ${pressed(state.filters[key] !== "all")}>По палитре</button>
-    <button class="pill" data-filter="${key}" data-mode="all" ${pressed(state.filters[key] === "all")}>Все варианты</button>
+    <button class="pill" data-filter="${key}" data-mode="match" ${pressed(filterMode(key) === "match")}>По палитре</button>
+    <button class="pill" data-filter="${key}" data-mode="all" ${pressed(filterMode(key) === "all")}>Все варианты</button>
   </div>`;
 }
 
@@ -149,11 +165,11 @@ function selectionControls(key, item) {
 
 function card(item, { key, title = item.title, variantList = "", shadeLine = "", extra = false } = {}) {
   const current = selected(key).includes(item.id) || Boolean(extra && state.extras[key]?.includes(item.id));
-  const contain = ["napkins", "tablecloths"].includes(key);
+  const contain = ["napkins", "tablecloths", "presidiumLinens"].includes(key);
   return `<article class="card${current ? " selected" : ""}">
     <button class="image-button card-visual" data-photo="${attr(item.id)}" aria-label="Открыть: ${attr(item.title)}">
       ${image(item, `loading="lazy"${contain ? ' class="contain"' : ""}`)}
-      ${item.visualization ? '<small class="visual-label">Визуализация</small>' : ""}
+      ${item.visualTag || item.visualization ? `<small class="visual-label">${escapeHtml(item.visualTag || "Визуализация")}</small>` : ""}
     </button>
     <div class="card-copy">
       <h3>${escapeHtml(title)}</h3>
@@ -165,7 +181,7 @@ function card(item, { key, title = item.title, variantList = "", shadeLine = "",
 }
 
 function paginated(key, rows, renderRow) {
-  const limit = state.expanded[key] ? rows.length : 9;
+  const limit = state.expanded[key] || guestTabs.includes(key) ? rows.length : 9;
   return `<div class="card-grid">${rows.slice(0, limit).map(renderRow).join("")}</div>
     ${rows.length > limit ? `<button class="button secondary show-more" data-more="${key}">Показать ещё ${rows.length - limit}</button>` : ""}`;
 }
@@ -175,10 +191,10 @@ function noMatches(key) {
     <button class="plain" data-filter="${key}" data-mode="all">Посмотреть все варианты ↗</button></div>`;
 }
 
-function ceremony() {
-  const key = "ceremony";
-  const filtered = state.colors.length && state.filters[key] !== "all";
-  const groups = catalog.ceremony.filter(group => !filtered || group.variants.some(matches));
+function groupedCollection(key) {
+  const models = catalog[key];
+  const filtered = state.colors.length && filterMode(key) === "match";
+  const groups = models.filter(group => !filtered || group.variants.some(matches));
   const grid = groups.length ? paginated(key, groups, group => {
     const options = group.variants;
     const [mainId, alternateId] = selected(key);
@@ -193,18 +209,17 @@ function ceremony() {
       ? dot(shades.get(item.color)) + escapeHtml(item.colorLabel || shadeName(item.color)) : "";
     return card(item, { key, title: group.title, variantList, shadeLine });
   }) : noMatches(key);
-  return filterControls(key) + grid + extras(key);
+  return filterControls(key) + grid;
+}
+
+function ceremony() {
+  return groupedCollection("ceremony") + extras("ceremony");
 }
 
 function flatCollection(key) {
   const list = sectionItems[key];
-  const filtered = state.colors.length && state.filters[key] !== "all";
+  const filtered = state.colors.length && filterMode(key) === "match";
   const exact = list.filter(matches);
-  if (key === "presidium" && filtered && !exact.length) {
-    const families = catalog.palette.filter(group => group.colors.some(color => state.colors.includes(color.id))).map(group => group.id);
-    const similar = list.filter(item => item.toneGroups?.some(group => families.includes(group)));
-    if (similar.length) return filterControls(key) + notice("Показываем сочетания близкой гаммы. Точный оттенок можно указать в пожеланиях.") + paginated(key, similar, item => card(item, { key }));
-  }
   const rows = filtered ? exact : list;
   return filterControls(key) + (rows.length ? paginated(key, rows, item => card(item, { key })) : noMatches(key));
 }
@@ -215,22 +230,46 @@ function noteInput(key, label, placeholder = "") {
 
 function extras(key) {
   const list = catalog.extras[key] || [];
-  return `<details class="subsection" data-panel="extras-${key}" ${state.expanded["extras-" + key] ? "open" : ""}>
-    <summary>Дополнительный декор</summary>
-    <p class="hint">Дополнительные позиции рассчитываются отдельно от комплекта.</p>
-    ${list.length ? `<div class="card-grid">${list.map(item => card(item, { key, extra: true })).join("")}</div>` : ""}
+  const description = key === "presidium"
+    ? "Драпировку стола можно добавить к выбранной скатерти. Цвет и детали согласуем отдельно."
+    : "Дополнительные позиции рассчитываются отдельно от комплекта.";
+  return `<section class="subsection extras-section" aria-label="Дополнительный декор">
+    <h2 class="subsection-title">Дополнительный декор</h2>
+    <p class="hint">${description}</p>
+    ${list.length ? `<div class="card-grid">${list.map(item => extraCard(key, item)).join("")}</div>` : ""}
+    ${key === "presidium" ? noteInput("drape", "Драпировка стола", "Опишите ткань, цвет или форму") : ""}
     ${noteInput("extras-" + key, "Что ещё добавить?", "Название, количество или пожелание")}
-  </details>`;
+  </section>`;
+}
+function extraCard(key, item) {
+  const variants = item.variants || [];
+  if (!variants.length) return card(item, { key, extra: true });
+  const active = variants.find(option => option.id === state.active[item.id])
+    || variants.find(option => state.extras[key]?.includes(option.id))
+    || variants.find(matches) || variants[0];
+  const visibleName = color => shades.get(color.color) || { label: color.colorLabel, hex: color.hex };
+  const shadeLine = dot(visibleName(active)) + escapeHtml(active.colorLabel);
+  const variantList = `<div class="shade-list" role="group" aria-label="Оттенки: ${attr(item.title)}">${variants.map(variant =>
+    `<button class="swatch" data-variant="${attr(variant.id)}" data-group="${attr(item.id)}" ${pressed(active.id === variant.id)} aria-label="${attr(variant.colorLabel)}" title="${attr(variant.colorLabel)}">${dot(visibleName(variant))}</button>`
+  ).join("")}</div>`;
+  return card(active, { key, title: item.title, variantList, shadeLine, extra: true });
 }
 
 function presidium() {
-  return flatCollection("presidium") + `<details class="subsection" data-panel="presidium-wishes" ${state.expanded["presidium-wishes"] ? "open" : ""}>
-    <summary>Пожелания к заднику, драпировке и флористике</summary>
-    <p class="hint">Укажите желаемые изменения. Декоратор проверит сочетание и наличие.</p>
-    <div class="field-grid">${Object.entries(wishParts).map(([key, label]) => noteInput(key, label, "Желаемый оттенок или детали")).join("")}</div>
-  </details>` + extras("presidium");
+  const key = state.presidiumTab;
+  const hints = {
+    presidiumBackdrops: "Выберите форму задника. Цветовые варианты доступны в карточке.",
+    presidiumLinens: "Прямоугольные скатерти для стола пары. Размер уточним по площадке.",
+    presidiumFlorals: "Выберите расположение цветов у стола пары. Гамму композиции согласуем вместе.",
+  };
+  return `<div class="pill-list presidium-tabs" role="group" aria-label="Части президиума">
+    ${presidiumParts.map(part => `<button class="pill" data-presidium-tab="${part}" ${pressed(part === key)}>${sectionNames[part]}</button>`).join("")}
+  </div>
+  <h2 class="subsection-title">${sectionNames[key]}</h2>
+  <p class="hint section-hint">${hints[key]}</p>
+  ${key === "presidiumBackdrops" ? groupedCollection(key) : flatCollection(key)}
+  ${extras("presidium")}`;
 }
-
 function tables() {
   const tabs = guestTabs.filter(key => sectionItems[key].length);
   const mini = state.tab === "guestSets";
@@ -264,7 +303,7 @@ function recapRow(title, value, alt, step, tab = "") {
   return `<div class="recap-row">
     <strong>${escapeHtml(title)}</strong>
     <p>${escapeHtml(value || "Пока не выбрано")}${alt ? `<br>Запасной: ${escapeHtml(alt)}` : ""}</p>
-    <button class="plain" data-go="${step}" ${tab ? `data-tab="${attr(tab)}"` : ""} aria-label="Изменить: ${attr(title)}">Изменить ↗</button>
+    <button class="plain" data-go="${step}" ${tab ? `data-${presidiumParts.includes(tab) ? "presidium-tab" : "tab"}="${attr(tab)}"` : ""} aria-label="Изменить: ${attr(title)}">Изменить ↗</button>
   </div>`;
 }
 
@@ -295,14 +334,14 @@ function recap() {
   return `<div class="recap-list">
     ${recapRow("Палитра", paletteText(), "", 0)}
     ${recapRow("Церемония", ...formatChoice("ceremony"), 1)}
-    ${recapRow("Президиум", ...formatChoice("presidium"), 2)}
+    ${presidiumParts.map(key => recapRow("Президиум · " + sectionNames[key].toLowerCase(), ...formatChoice(key), 2, key)).join("")}
     ${tableKeys().map(key => recapRow(sectionNames[key], ...formatChoice(key), 3, key)).join("")}
     ${state.notes["ready-set"] ? recapRow("Готовый гостевой сет · отдельно", state.notes["ready-set"], "", 3) : ""}
     ${Object.keys(catalog.extras).map(key => {
       const value = [extrasText(key), state.notes["extras-" + key]].filter(Boolean).join(" · ");
       return value ? recapRow("Дополнительно · " + ({ ceremony: "церемония", presidium: "президиум", tables: "гостевые столы" })[key], value, "", ({ ceremony: 1, presidium: 2, tables: 3 })[key]) : "";
     }).join("")}
-    ${Object.entries(wishParts).filter(([key]) => state.notes[key]).map(([key, title]) => recapRow("Президиум · " + title.toLowerCase(), state.notes[key], "", 2)).join("")}
+    ${state.notes.drape ? recapRow("Президиум · драпировка стола", state.notes.drape, "", 2) : ""}
   </div>
   <div class="recap-form">
     <h2>О вашей свадьбе</h2>
@@ -319,27 +358,29 @@ function recap() {
   <p class="hint">Тестовая подборка сохраняется у вас.</p>
   <div class="step-actions">
     <button class="plain" data-go="3">← Назад</button>
-    <button class="button secondary" data-download>Скачать подборку</button>
-    <button class="button" data-copy>Скопировать подборку</button>
+    <button class="button" data-download>Скачать подборку <span aria-hidden="true">↓</span></button>
   </div>
-  <p class="hint" id="copy-status" role="status"></p>
-  <details data-panel="text" ${state.expanded.text ? "open" : ""}>
-    <summary>Текст подборки</summary>
-    <textarea id="recap-text" class="recap-text" rows="9" readonly aria-label="Текст подборки">${escapeHtml(message())}</textarea>
-  </details>`;
+  <p class="hint" id="export-status" role="status"></p>`;
 }
 
 const screens = [
   ["Выберите палитру", "Отметьте до двух оттенков. По ним конструктор подберёт варианты с готовыми превью.", palette],
-  ["Зона церемонии", "Выберите форму, затем посмотрите оттенки прямо в карточке. Можно сохранить основной и один запасной вариант.", ceremony],
-  ["Президиум", "Начните с готового оформления стола пары. Пожелания к отдельным деталям можно оставить ниже.", presidium],
-  ["Гостевые столы", "Подберите текстиль и композиции. Можно оставить один запасной вариант в каждой категории.", tables],
+  ["Зона церемонии", "Выберите форму и оттенок в карточке. Можно сохранить основной и запасной варианты.", ceremony],
+  ["Президиум", "Соберите оформление стола пары по частям: задник, скатерть и цветочная композиция.", presidium],
+  ["Гостевые столы", "Сразу показаны все варианты в выбранной категории. При желании включите фильтр по палитре.", tables],
   ["Ваше оформление", "Проверьте выбор и добавьте детали свадьбы, если они уже известны.", recap],
 ];
 
+function nextLabel() {
+  if (state.step === 3) return "Проверить выбор";
+  const nextPart = presidiumParts[presidiumParts.indexOf(state.presidiumTab) + 1];
+  if (state.step === 2 && nextPart) return "Дальше: " + sectionNames[nextPart].toLowerCase();
+  return "Продолжить";
+}
+
 function aside() {
   const ceremonyTitle = formatChoice("ceremony")[0];
-  const presidiumTitle = formatChoice("presidium")[0];
+  const presidiumTitle = presidiumParts.map(key => formatChoice(key)[0]).filter(Boolean).join(" · ");
   const tableTitles = tableKeys().map(key => formatChoice(key)[0]).filter(Boolean);
   return `<aside class="aside" aria-label="Текущий выбор">
     <h2>Ваша подборка</h2>
@@ -349,13 +390,15 @@ function aside() {
       <li><span>Президиум</span><b>${escapeHtml(presidiumTitle || "Пока не выбран")}</b></li>
       <li><span>Гостевые столы</span><b>${escapeHtml(tableTitles.join(" · ") || "Пока не выбраны")}</b></li>
     </ul>
-    <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${state.step === 3 ? "Проверить выбор" : "Продолжить"} <span aria-hidden="true">→</span></button>
+    <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${nextLabel()} <span aria-hidden="true">→</span></button>
   </aside>`;
 }
 
 function wizard() {
   const [title, lead, section] = screens[state.step];
   const back = state.step === 0 ? "home" : state.step - 1;
+  const partIndex = presidiumParts.indexOf(state.presidiumTab);
+  const backAction = state.step === 2 && partIndex > 0 ? "presidium-back" : back;
   return `<div class="wrap">
     <nav class="step-bar" aria-label="Шаги конструктора">${steps.map((label, index) => `<button class="step-tab${index < state.reached && index !== state.step ? " visited" : ""}" data-go="${index}" ${index === state.step ? 'aria-current="step"' : ""} ${index > state.reached ? "disabled" : ""}><span class="step-number">${index + 1}</span>${label}</button>`).join("")}</nav>
     <div class="wizard-layout">
@@ -364,45 +407,13 @@ function wizard() {
           <h1 id="view-title" tabindex="-1">${title}</h1><p>${lead}</p></div>
         ${section()}
         ${state.step < 4 ? `<div class="step-actions step-nav-actions">
-          <button class="plain" data-go="${back}">← Назад</button>
-          <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${state.step === 3 ? "Проверить выбор" : "Продолжить"} <span aria-hidden="true">→</span></button>
+          <button class="plain" data-go="${backAction}">← Назад</button>
+          <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${nextLabel()} <span aria-hidden="true">→</span></button>
         </div>` : ""}
       </section>
       ${state.step < 4 ? aside() : ""}
     </div>
   </div>`;
-}
-
-function message() {
-  const lines = ["SET DECOR · Подборка свадебного оформления", "", "Палитра: " + paletteText()];
-  const append = (label, key) => {
-    const [primary, alternate] = formatChoice(key);
-    if (primary) lines.push(label + ": " + primary);
-    if (alternate) lines.push("Запасной вариант: " + alternate);
-  };
-  append("Церемония", "ceremony");
-  append("Президиум", "presidium");
-  tableKeys().forEach(key => append(sectionNames[key], key));
-  if (state.notes["ready-set"]?.trim()) lines.push("Готовый гостевой сет · отдельно: " + state.notes["ready-set"].trim());
-  Object.entries(wishParts).forEach(([key, label]) => {
-    if (state.notes[key]?.trim()) lines.push(label + " · пожелания: " + state.notes[key].trim());
-  });
-  const extrasLabels = { ceremony: "церемония", presidium: "президиум", tables: "гостевые столы" };
-  Object.entries(extrasLabels).forEach(([key, label]) => {
-    const value = [extrasText(key), state.notes["extras-" + key]?.trim()].filter(Boolean).join(", ");
-    if (value) lines.push("Дополнительно · " + label + ": " + value);
-  });
-  const formLabels = { names: "Имена", date: "Дата", venue: "Площадка", guests: "Количество гостей", comment: "Комментарий" };
-  const hasForm = formKeys.some(key => state.form[key]?.trim());
-  if (hasForm) {
-    lines.push("");
-    formKeys.forEach(key => {
-      const value = state.form[key]?.trim();
-      if (value) lines.push(formLabels[key] + ": " + (key === "date" ? value.split("-").reverse().join(".") : value));
-    });
-    if (counts()) lines.push(counts());
-  }
-  return lines.join("\n");
 }
 
 function render({ focusHeading = false, target = null } = {}) {
@@ -429,6 +440,12 @@ function notify(messageText) {
 }
 
 function transition(action) {
+  const partIndex = presidiumParts.indexOf(state.presidiumTab);
+  if (state.step === 2 && (action === "presidium-back" || (action === "next" && partIndex < presidiumParts.length - 1))) {
+    state.presidiumTab = presidiumParts[partIndex + (action === "presidium-back" ? -1 : 1)];
+    render({ focusHeading: true });
+    return;
+  }
   if (action === "next" && state.step === 0 && !hasPalette()) return;
   if (action === "summary" && !hasPalette()) action = "start";
   const destinations = { home: -1, start: 0, summary: 4, next: state.step + 1 };
@@ -488,7 +505,7 @@ function showImage(id) {
   img.src = item.full || item.image;
   img.alt = item.alt || item.title;
   document.querySelector("#dialog-copy").innerHTML = `<h2 id="dialog-title">${escapeHtml(item.title || item.alt)}</h2>
-    ${item.visualization ? '<p class="kicker">Визуализация</p>' : ""}
+    ${item.visualTag || item.visualization ? `<p class="kicker">${escapeHtml(item.visualTag || "Визуализация")}</p>` : ""}
     ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
     ${item.components?.length ? `<ul>${item.components.map(text => `<li>${escapeHtml(text)}</li>`).join("")}</ul>` : ""}
     ${item.detailsNote ? `<p class="hint">${escapeHtml(item.detailsNote)}</p>` : ""}
@@ -496,30 +513,189 @@ function showImage(id) {
   if (!dialog.open) dialog.showModal();
 }
 
-async function copy() {
-  const status = document.querySelector("#copy-status");
+function exportRows() {
+  return ["ceremony", ...presidiumParts, ...tableKeys()].flatMap(key => {
+    const [id, alternate] = selected(key);
+    const main = items.get(id);
+    return main ? [{ name: sectionNames[key], main, alternate: items.get(alternate) }] : [];
+  });
+}
+
+async function loadExportImage(src) {
+  if (!src) return null;
+  const local = new URL(src, document.baseURI);
+  const picture = new Image();
+  if (local.protocol !== "file:" && local.origin !== location.origin) picture.crossOrigin = "anonymous";
+  picture.src = local.href;
+  let timer;
   try {
-    await navigator.clipboard.writeText(message());
-    status.textContent = "Подборка скопирована.";
+    await Promise.race([picture.decode(), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error("Изображение не загрузилось")), 3800);
+    })]);
+    const check = document.createElement("canvas");
+    check.width = check.height = 1;
+    const ctx = check.getContext("2d");
+    ctx.drawImage(picture, 0, 0, 1, 1);
+    ctx.getImageData(0, 0, 1, 1);
+    return picture;
   } catch {
-    const text = document.querySelector("#recap-text");
-    text.closest("details").open = true;
-    text.focus();
-    text.select();
-    status.textContent = "Текст выделен. Скопируйте его через меню или сочетание клавиш.";
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-function download() {
-  const url = URL.createObjectURL(new Blob([message()], { type: "text/plain;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "Set Decor — подборка.txt";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  document.querySelector("#copy-status").textContent = "Подборка подготовлена к скачиванию.";
+function paintLines(ctx, value, x, y, width, leading, limit) {
+  let current = "";
+  const lines = [];
+  for (const original of String(value).trim().split(/\s+/u)) {
+    let word = original;
+    if (ctx.measureText(word).width > width) {
+      while (word.length > 2 && ctx.measureText(word + "…").width > width) word = word.slice(0, -1);
+      word += "…";
+    }
+    const merged = current ? current + " " + word : word;
+    if (current && ctx.measureText(merged).width > width) {
+      lines.push(current);
+      current = word;
+    } else current = merged;
+  }
+  if (current) lines.push(current);
+  if (lines.length > limit) {
+    lines.length = limit;
+    while (ctx.measureText(lines[limit - 1] + "…").width > width) lines[limit - 1] = lines[limit - 1].slice(0, -1);
+    lines[limit - 1] += "…";
+  }
+  lines.forEach((line, index) => ctx.fillText(line, x, y + index * leading));
+  return y + lines.length * leading;
+}
+
+function paintPreviewImage(ctx, picture, x, y, width, height, color) {
+  ctx.fillStyle = color || "#f2e9d6";
+  ctx.fillRect(x, y, width, height);
+  if (!picture) return;
+  const crop = Math.max(width / picture.naturalWidth, height / picture.naturalHeight);
+  const w = width / crop;
+  const h = height / crop;
+  ctx.drawImage(picture, (picture.naturalWidth - w) / 2, (picture.naturalHeight - h) / 2, w, h, x, y, width, height);
+}
+
+async function exportImage() {
+  await document.fonts.ready;
+  const rows = exportRows();
+  const colors = state.colors.map(id => shades.get(id)).filter(Boolean);
+  const parts = rows.length ? rows : [{ name: "Конструктор", main: { title: "Подборка свадебного декора", image: catalog.hero.image } }];
+  const pictures = await Promise.all(parts.map(row => loadExportImage(row.main.image)));
+  const extras = [
+    ...["ceremony", "presidium", "tables"].flatMap(key => [extrasText(key), state.notes["extras-" + key]]),
+    state.notes.drape && "Драпировка стола: " + state.notes.drape,
+    state.notes["ready-set"] && "Готовый гостевой сет: " + state.notes["ready-set"],
+    state.form.comment,
+  ].filter(Boolean);
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  const cardCount = Math.ceil(parts.length / 2);
+  canvas.height = 354 + cardCount * 378 + (extras.length ? 75 + extras.length * 52 : 0) + 82;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fbfaf7";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#343536";
+  ctx.font = '500 39px Cormorant, Georgia, serif';
+  ctx.fillText("Амели декор.", 56, 70);
+  ctx.fillStyle = "#c9b17d";
+  ctx.fillRect(56, 91, 968, 2);
+  ctx.fillStyle = "#343536";
+  ctx.font = '500 65px Cormorant, Georgia, serif';
+  ctx.fillText("Ваше свадебное оформление", 56, 164);
+  ctx.font = '500 22px Montserrat, Arial, sans-serif';
+  ctx.fillStyle = "#696b6c";
+  const date = state.form.date?.split("-").reverse().join(".");
+  const details = [
+    state.form.names, date, state.form.venue, state.form.guests && state.form.guests + " гостей",
+  ].filter(Boolean).join("  ·  ");
+  if (details) paintLines(ctx, details, 56, 210, 968, 29, 2);
+  if (colors.length) {
+    colors.forEach((color, index) => {
+      const x = 56 + index * 470;
+      ctx.fillStyle = color.hex;
+      ctx.fillRect(x, 259, 44, 44);
+      ctx.strokeStyle = "#e5e0d5";
+      ctx.strokeRect(x, 259, 44, 44);
+      ctx.fillStyle = "#343536";
+      paintLines(ctx, color.label, x + 62, 288, 400, 27, 1);
+    });
+  } else {
+    ctx.fillText("Палитру подберём вместе", 56, 290);
+  }
+  parts.forEach((row, index) => {
+    const x = 56 + index % 2 * 488;
+    const y = 338 + Math.floor(index / 2) * 378;
+    ctx.fillStyle = "#fffefa";
+    ctx.fillRect(x, y, 468, 354);
+    ctx.strokeStyle = "#e5e0d5";
+    ctx.strokeRect(x, y, 468, 354);
+    const color = shades.get(row.main.color || row.main.colors?.[0]) || colors[0];
+    paintPreviewImage(ctx, pictures[index], x + 1, y + 1, 466, 206, color?.hex);
+    ctx.fillStyle = "#696b6c";
+    ctx.font = '600 19px Montserrat, Arial, sans-serif';
+    paintLines(ctx, row.name, x + 16, y + 235, 435, 24, 1);
+    ctx.fillStyle = "#343536";
+    ctx.font = '500 33px Cormorant, Georgia, serif';
+    paintLines(ctx, row.main.title, x + 16, y + 267, 435, 31, 2);
+    if (row.alternate) {
+      ctx.fillStyle = "#696b6c";
+      ctx.font = '500 17px Montserrat, Arial, sans-serif';
+      paintLines(ctx, "Запасной: " + row.alternate.title, x + 16, y + 330, 435, 20, 1);
+    }
+  });
+  let y = 354 + cardCount * 378;
+  if (extras.length) {
+    ctx.fillStyle = "#343536";
+    ctx.font = '500 37px Cormorant, Georgia, serif';
+    ctx.fillText("Дополнительно", 56, y + 18);
+    y += 52;
+    ctx.font = '500 20px Montserrat, Arial, sans-serif';
+    extras.forEach(text => {
+      paintLines(ctx, text, 56, y, 968, 24, 2);
+      y += 52;
+    });
+  }
+  ctx.fillStyle = "#696b6c";
+  ctx.font = '500 17px Montserrat, Arial, sans-serif';
+  ctx.fillText("Наличие, состав и стоимость уточняются при согласовании.", 56, canvas.height - 40);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("Не удалось сохранить картинку")), "image/png");
+  });
+}
+
+async function download() {
+  const status = document.querySelector("#export-status");
+  const button = document.querySelector("[data-download]");
+  if (button.disabled) return;
+  button.disabled = true;
+  status.textContent = "Собираем картинку…";
+  try {
+    const blob = await exportImage();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "Амели Декор — свадебная подборка.png";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    status.replaceChildren("Подборка готова. ");
+    const open = document.createElement("a");
+    open.href = url;
+    open.target = "_blank";
+    open.rel = "noopener";
+    open.textContent = "Открыть картинку";
+    status.append(open);
+    setTimeout(() => URL.revokeObjectURL(url), 300000);
+  } catch {
+    status.textContent = "Картинка не скачалась. Попробуйте ещё раз.";
+  } finally {
+    button.disabled = false;
+  }
 }
 
 document.addEventListener("click", event => {
@@ -554,10 +730,19 @@ document.addEventListener("click", event => {
   if (data.extra) {
     const options = new Set(state.extras[data.key] || []);
     if (options.has(data.extra)) options.delete(data.extra);
-    else options.add(data.extra);
+    else {
+      const model = catalog.extras[data.key]?.find(item => item.variants?.some(option => option.id === data.extra));
+      for (const option of model?.variants || []) options.delete(option.id);
+      if (model) options.delete(model.id);
+      options.add(data.extra);
+    }
     state.extras[data.key] = [...options];
     save();
     render({ target: { extra: data.extra, key: data.key } });
+  }
+  if (data.presidiumTab) {
+    state.presidiumTab = data.presidiumTab;
+    render({ target: { presidiumTab: data.presidiumTab } });
   }
   if (data.tab) {
     state.tab = data.tab;
@@ -572,8 +757,7 @@ document.addEventListener("click", event => {
     cards[nextCard]?.focus({ preventScroll: true });
   }
   if (data.photo) showImage(data.photo);
-  if (data.copy !== undefined) void copy();
-  if (data.download !== undefined) download();
+  if (data.download !== undefined) void download();
 });
 
 document.addEventListener("toggle", event => {
@@ -587,7 +771,6 @@ main.addEventListener("input", event => {
   if (formKeys.includes(input.dataset.field)) {
     state.form[input.dataset.field] = input.value;
     document.querySelector("#counts").textContent = counts();
-    document.querySelector("#recap-text").value = message();
   }
 });
 
