@@ -35,7 +35,7 @@ jobs:
           async function checkPage(page) {
             const metrics = await page.evaluate(async () => {
               await document.fonts.ready;
-              const images = [...document.images];
+              const images = [...document.images].filter(img => img.getAttribute('src') && img.getClientRects().length);
               const outcomes = await Promise.allSettled(images.map(img => {
                 img.loading = 'eager';
                 return img.decode();

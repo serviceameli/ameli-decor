@@ -234,7 +234,8 @@ function presidium() {
 function tables() {
   const tabs = guestTabs.filter(key => sectionItems[key].length);
   const mini = state.tab === "guestSets";
-  return `<div class="pill-list" role="group" aria-label="Категории для гостевого стола">
+  return `<p class="hint selection-hint">В комплект входят композиции и цветные салфетки. Бархатные скатерти доступны по условиям спецпредложения.</p>
+    <div class="pill-list" role="group" aria-label="Категории для гостевого стола">
     ${tabs.map(key => `<button class="pill" data-tab="${key}" ${pressed(key === state.tab)}>${key === "guestSets" ? "Готовые сеты" : sectionNames[key]}</button>`).join("")}
     </div>
     ${mini ? notice("Сохраните понравившийся готовый сет. Состав и стоимость уточним по выбранному комплекту.") : ""}
@@ -314,7 +315,8 @@ function recap() {
     <p class="counts" id="counts" aria-live="polite">${escapeHtml(counts())}</p>
     ${field("comment", "Комментарий", { multiline: true, placeholder: "Что важно учесть при оформлении?" })}
   </div>
-  <p class="hint">Тестовая подборка сохраняется у вас. Наличие, состав и стоимость уточняются при согласовании.</p>
+  <p class="hint">Доставка, монтаж и демонтаж входят в оформление под ключ. Наличие, состав и стоимость уточняются при согласовании.</p>
+  <p class="hint">Тестовая подборка сохраняется у вас.</p>
   <div class="step-actions">
     <button class="plain" data-go="3">← Назад</button>
     <button class="button secondary" data-download>Скачать подборку</button>
