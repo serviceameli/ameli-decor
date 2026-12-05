@@ -121,6 +121,21 @@
       "src": "assets/preview-table-persephone-lovegood-real-proportions-4b560b341a6b-640-95a331cbc6.webp",
       "sha256": "95a331cbc603e7475a61764e8aa684a8e93fcc7bcd97582ec441bb1f1f5165ef",
       "bytes": 17210
+    },
+    {
+      "src": "assets/table-duncan-burgundy-anthuriums-478367ed4870.jpg",
+      "sha256": "80655fc8d3dbeb61664c3393e069d850fe4b4959b7ac8bdc341a964e6452e564",
+      "bytes": 471369
+    },
+    {
+      "src": "assets/preview-table-duncan-burgundy-anthuriums-478367ed4870-360-488382362d.webp",
+      "sha256": "488382362da6a7616cc4eb0613e8cf684b1eb2e38aeeed5eddbd6ee9fef6ea5c",
+      "bytes": 27022
+    },
+    {
+      "src": "assets/preview-table-duncan-burgundy-anthuriums-478367ed4870-640-275feb24b1.webp",
+      "sha256": "275feb24b1fdceacca9b7719d168bd5df36446798b9bf203cbef9195b4c19bea",
+      "bytes": 69150
     }
   ]
 }
