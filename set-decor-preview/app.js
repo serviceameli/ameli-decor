@@ -248,8 +248,8 @@ function extras(key) {
   const description = key === "presidium"
     ? "Драпировку стола можно добавить к выбранной скатерти. Цвет и детали согласуем отдельно."
     : "Дополнительные позиции рассчитываются отдельно от комплекта.";
-  return `<section class="subsection extras-section" aria-label="Дополнительный декор">
-    <h2 class="subsection-title">Дополнительный декор</h2>
+  return `<section class="subsection extras-section" aria-labelledby="part-extras-${key}">
+    <h2 class="subsection-title" id="part-extras-${key}" tabindex="-1">Дополнительный декор</h2>
     <p class="hint">${description}</p>
     ${list.length ? `<div class="card-grid">${list.map(item => extraCard(key, item)).join("")}</div>` : ""}
     ${key === "presidium" ? noteInput("drape", "Драпировка стола", "Опишите ткань, цвет или форму") : ""}
@@ -309,12 +309,67 @@ function formatChoice(key) {
 function tableKeys() {
   return guestTabs.filter(key => sectionItems[key].length);
 }
-function recapRow(title, value, alt, step, part = "") {
-  return `<div class="recap-row">
-    <strong>${escapeHtml(title)}</strong>
-    <p>${escapeHtml(value || "Пока не выбрано")}${alt ? `<br>Запасной: ${escapeHtml(alt)}` : ""}</p>
-    <button class="plain" data-go="${step}" ${part ? `data-part="${attr(part)}"` : ""} aria-label="Изменить: ${attr(title)}">Изменить ↗</button>
-  </div>`;
+function recapEdit(title, step, part = "") {
+  return `<button class="plain" data-go="${step}" ${part ? `data-part="${attr(part)}"` : ""} aria-label="Изменить: ${attr(title)}">Изменить ${brandIcon("arrow")}</button>`;
+}
+
+function recapTile(item, label = "") {
+  return `<article class="recap-tile">
+    <button class="image-button recap-image" data-photo="${attr(item.id)}" aria-label="Открыть: ${attr(item.title)}">
+      ${image(item, 'loading="lazy"')}
+      <span class="photo-open">${brandIcon("eye")}</span>
+    </button>
+    <div class="recap-tile-text">
+      ${label ? `<p class="hint">${escapeHtml(label)}</p>` : ""}
+      <p>${escapeHtml(item.title)}</p>
+      ${item.visualTag || item.visualization ? `<p class="hint">${escapeHtml(item.visualTag || "Визуализация")}</p>` : ""}
+    </div>
+  </article>`;
+}
+
+function recapChoice(key, step) {
+  const [id, alternate] = selected(key);
+  const primary = items.get(id);
+  const reserve = items.get(alternate);
+  const title = sectionNames[key];
+  return `<section class="recap-choice${reserve ? " recap-paired" : ""}">
+    <div class="recap-choice-header">
+      ${key === "ceremony" ? "" : `<h3>${escapeHtml(title)}</h3>`}
+      ${recapEdit(title, step, key === "ceremony" ? "" : key)}
+    </div>
+    ${primary ? `<div class="recap-tiles">
+      ${recapTile(primary, "Основной")}
+      ${reserve ? recapTile(reserve, "Запасной") : ""}
+    </div>` : `<p class="hint recap-empty">Пока не выбрано</p>`}
+  </section>`;
+}
+
+function recapZone(key, title, step, parts) {
+  const addons = (state.extras[key] || []).map(id => items.get(id)).filter(Boolean);
+  const notes = [
+    state.notes["extras-" + key]?.trim(),
+    key === "presidium" && state.notes.drape?.trim() && "Драпировка: " + state.notes.drape.trim(),
+    key === "tables" && state.notes["ready-set"]?.trim() && "Готовый сет: " + state.notes["ready-set"].trim(),
+  ].filter(Boolean);
+  return `<section class="recap-zone" aria-labelledby="recap-zone-${key}">
+    <h2 id="recap-zone-${key}">${escapeHtml(title)}</h2>
+    <div class="recap-components">${parts.map(part => recapChoice(part, step)).join("")}</div>
+    ${addons.length || notes.length ? `<div class="recap-extras">
+      <div class="recap-choice-header"><h3>Дополнительно</h3>${recapEdit("Дополнительный декор · " + title.toLowerCase(), step, "extras-" + key)}</div>
+      ${addons.length ? `<div class="recap-addon-grid">${addons.map(item => recapTile(item)).join("")}</div>` : ""}
+      ${notes.map(note => `<p class="hint">${escapeHtml(note)}</p>`).join("")}
+    </div>` : ""}
+  </section>`;
+}
+
+function recapPalette() {
+  return `<section class="recap-palette" aria-labelledby="recap-palette-title">
+    <div class="recap-choice-header"><h2 id="recap-palette-title">Палитра</h2>${recapEdit("Палитра", 0)}</div>
+    ${state.colors.length ? `<div class="recap-swatches">${state.colors.map(id => {
+      const shade = shades.get(id);
+      return `<span class="palette-tag">${dot(shade)}${escapeHtml(shade.label)}</span>`;
+    }).join("")}</div>` : `<p class="hint">${escapeHtml(paletteText())}</p>`}
+  </section>`;
 }
 
 function field(key, label, options = {}) {
@@ -341,17 +396,11 @@ function pluralTables(number) {
 }
 
 function recap() {
-  return `<div class="recap-list">
-    ${recapRow("Палитра", paletteText(), "", 0)}
-    ${recapRow("Церемония", ...formatChoice("ceremony"), 1)}
-    ${presidiumParts.map(key => recapRow("Президиум · " + sectionNames[key].toLowerCase(), ...formatChoice(key), 2, key)).join("")}
-    ${tableKeys().map(key => recapRow(sectionNames[key], ...formatChoice(key), 3, key)).join("")}
-    ${state.notes["ready-set"] ? recapRow("Готовый гостевой сет · отдельно", state.notes["ready-set"], "", 3) : ""}
-    ${Object.keys(catalog.extras).map(key => {
-      const value = [extrasText(key), state.notes["extras-" + key]].filter(Boolean).join(" · ");
-      return value ? recapRow("Дополнительно · " + ({ ceremony: "церемония", presidium: "президиум", tables: "гостевые столы" })[key], value, "", ({ ceremony: 1, presidium: 2, tables: 3 })[key]) : "";
-    }).join("")}
-    ${state.notes.drape ? recapRow("Президиум · драпировка стола", state.notes.drape, "", 2) : ""}
+  return `<div class="recap-preview">
+    ${recapPalette()}
+    ${recapZone("ceremony", "Церемония", 1, ["ceremony"])}
+    ${recapZone("presidium", "Президиум", 2, presidiumParts)}
+    ${recapZone("tables", "Гостевые столы", 3, tableKeys())}
   </div>
   <div class="recap-form">
     <h2>О вашей свадьбе</h2>
@@ -378,7 +427,7 @@ const screens = [
   ["Зона церемонии", "Выберите форму и оттенок в карточке. Можно сохранить основной и запасной варианты.", ceremony],
   ["Президиум", "Соберите оформление стола пары по частям: задник, скатерть и цветочная композиция.", presidium],
   ["Гостевые столы", "Композиции, салфетки и скатерти на одной странице. При желании включите фильтр по палитре.", tables],
-  ["Ваше оформление", "Проверьте выбор и добавьте детали свадьбы, если они уже известны.", recap],
+  ["Ваше оформление", "Проверьте оформление каждой зоны и добавьте детали свадьбы.", recap],
 ];
 
 function nextLabel() {
@@ -453,7 +502,7 @@ function transition(action, part = "") {
   state.reached = Math.max(next, state.reached);
   save();
   render({ focusHeading: true });
-  if (part && sectionItems[part]) {
+  if (part) {
     const heading = document.getElementById("part-" + part);
     heading?.scrollIntoView({ block: "start" });
     heading?.focus({ preventScroll: true });
@@ -572,13 +621,13 @@ function paintLines(ctx, value, x, y, width, leading, limit) {
 }
 
 function paintPreviewImage(ctx, picture, x, y, width, height, color) {
-  ctx.fillStyle = color || "#f1eee7";
+  ctx.fillStyle = picture ? "#f1eee7" : color || "#f1eee7";
   ctx.fillRect(x, y, width, height);
   if (!picture) return;
-  const crop = Math.max(width / picture.naturalWidth, height / picture.naturalHeight);
-  const w = width / crop;
-  const h = height / crop;
-  ctx.drawImage(picture, (picture.naturalWidth - w) / 2, (picture.naturalHeight - h) / 2, w, h, x, y, width, height);
+  const scale = Math.min(width / picture.naturalWidth, height / picture.naturalHeight);
+  const imageWidth = picture.naturalWidth * scale;
+  const imageHeight = picture.naturalHeight * scale;
+  ctx.drawImage(picture, x + (width - imageWidth) / 2, y + (height - imageHeight) / 2, imageWidth, imageHeight);
 }
 
 async function exportImage() {
