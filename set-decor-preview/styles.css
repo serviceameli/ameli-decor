@@ -275,3 +275,106 @@ h3{font-size:22px;letter-spacing:-.025em;line-height:1.35}
 .photo-open{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--paper);color:var(--ink)}
 .photo-open .brand-icon{width:17px;height:17px}
 .card-visual:hover .photo-open{background:var(--accent)}
+
+/* Compact project preview. */
+.header-inner{min-height:64px}
+.wordmark{font-size:23px}
+.header-action{min-height:44px}
+.hero{gap:clamp(20px,4vw,49px);padding-block:22px 18px}
+.hero-copy{padding-block:6px}
+.hero h1{font-size:clamp(36px,4.3vw,58px);margin:11px 0 13px}
+.hero-copy>p:not(.kicker){line-height:1.6}
+.hero-actions{margin-top:15px}
+.hero figure>img{height:clamp(280px,35vw,385px)}
+.hero figcaption{margin-top:6px}
+.how{padding-block:19px;background:var(--paper)}
+.how-inner{grid-template-columns:1fr;gap:10px}
+.how h2{margin-top:0;font-size:clamp(24px,2.5vw,34px)}
+.how ol{gap:10px;padding:0}
+.how li{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:10px;background:#f5f3ed;border:0;border-radius:15px;padding:10px}
+.how li::before{content:none}
+.how li img{display:block;width:58px;height:58px;object-fit:cover;border-radius:50%}
+.how li strong{display:block;line-height:1.35}
+.how li p{margin-top:3px;line-height:1.4}
+.portfolio{padding-block:22px 30px}
+.section-title{margin-bottom:12px}
+.footer-inner{min-height:60px}
+.step-bar{padding-top:11px;gap:6px}
+.step-tab{min-height:44px}
+.wizard-layout{padding-block:21px 36px;gap:clamp(14px,2.8vw,40px)}
+.step-heading{margin-bottom:14px}
+.step-heading h1{font-size:clamp(31px,4vw,48px);margin:3px 0 6px}
+.step-heading p:not(.kicker){font-size:13px;line-height:1.45}
+.aside{padding:13px}
+.aside ul{margin:8px 0}
+.aside li{padding:6px 0}
+.pill-list{gap:5px;margin-bottom:9px}
+.pill{padding:6px 10px;min-height:40px}
+.palette-options{margin:4px 0 8px}
+.palette-family{padding-block:7px 8px}
+.palette-family h2{font-size:17px;letter-spacing:-.018em}
+.palette-family .palette-grid{grid-template-columns:repeat(auto-fill,minmax(69px,82px));gap:5px;margin-top:5px}
+.tone{gap:4px;min-height:70px;padding:4px}
+.tone-visual{width:min(100%,48px)}
+.tone-copy{min-height:20px;padding:0;line-height:1.2}
+.zone-links{display:flex;flex-wrap:wrap;column-gap:13px;row-gap:0;margin-bottom:4px}
+.zone-links a{display:inline-flex;align-items:center;min-height:44px;font-size:11px;text-underline-offset:3px}
+.zone-part{padding-top:10px;margin-top:7px;border-top:1px solid var(--line)}
+.zone-part h2{scroll-margin-top:12px;margin-bottom:7px;font-size:clamp(19px,2.35vw,29px);line-height:1.15}
+.subsection{margin-top:17px;padding-top:11px}
+.subsection .card-grid,.subsection .field{margin-top:7px}
+.extras-section{padding:12px}
+.extras-section .subsection-title{font-size:clamp(20px,2.4vw,30px)}
+.extras-section>.hint,.section-hint{margin:4px 0 8px}
+.card-grid{gap:8px}
+.card{border-radius:12px}
+.card-copy{padding:8px;gap:5px}
+.card .choices .button{padding:6px 9px}
+.card .choices .plain{min-height:44px}
+.card .shade-line{gap:4px}
+.swatch{height:40px}
+.selection-hint{margin:6px 0 9px}
+.step-actions{margin-top:13px;padding-top:7px}
+.step-actions .button,.aside .button{min-height:46px;padding:7px 16px}
+.recap-row{padding:6px 10px;gap:2px 8px}
+.recap-form{padding:12px;margin-bottom:10px}
+@media(max-width:730px){
+  .wrap{width:calc(100% - 28px)}
+  .header-inner{min-height:56px}
+  .wordmark{font-size:21px}
+  .hero{gap:13px;padding-block:15px 13px}
+  .hero-copy{padding:0}
+  .hero h1{font-size:clamp(31px,9vw,41px);margin:8px 0 10px}
+  .hero figure{width:100%}
+  .hero figure>img{height:clamp(176px,56vw,245px)}
+  .hero-actions{margin-top:10px;gap:5px 13px}
+  .hero-actions .button{min-height:46px;padding-inline:15px}
+  .how{padding-block:12px}
+  .how-inner{gap:8px}
+  .how ol{gap:5px}
+  .how li{grid-template-columns:1fr;gap:4px;align-items:start;padding:6px}
+  .how li img{width:42px;height:42px}
+  .how li strong{font-size:11px}
+  .how li p{font-size:10px}
+  .step-bar{padding-top:4px}
+  .step-tab{min-height:46px}
+  .step-tab .step-number{width:18px;height:18px}
+  .wizard-layout{padding-block:14px 15px}
+  .step-heading{margin-bottom:10px}
+  .step-heading h1{font-size:clamp(30px,8.25vw,41px)}
+  .step-heading p:not(.kicker){font-size:12px}
+  .palette-family h2{font-size:15px}
+  .palette-family .palette-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  .tone{min-height:63px;padding:3px}
+  .tone-visual{width:min(100%,39px)}
+  .tone-copy{min-height:17px;font-size:10px}
+  .wizard-layout .card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .card-visual{aspect-ratio:1.42}
+  .card h3{font-size:14px}
+  .card p{font-size:11px;line-height:1.35}
+  .card-copy{padding:6px}
+  .card .choices .button,.card .choices .plain{font-size:11px}
+  .swatch{width:30px;height:38px}
+  .card .shade-list{gap:0;margin:0}
+  .step-nav-actions{margin-inline:-14px;padding-inline:14px}
+}

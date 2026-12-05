@@ -28,12 +28,11 @@ const sectionNames = {
 };
 const guestTabs = ["guestSets", "compositions", "napkins", "tablecloths"];
 const formKeys = ["names", "date", "venue", "guests", "comment"];
+const paletteLimit = 3;
 const storeKey = "set-decor-local-preview-v1";
 const state = {
   step: -1, reached: 0, colors: [], undecided: false, family: "",
   active: {}, choices: {}, extras: {}, notes: {}, form: {}, filters: {}, expanded: {},
-  tab: catalog.guestSets?.length ? "guestSets" : "compositions",
-  presidiumTab: "presidiumBackdrops",
 };
 const shades = new Map(catalog.palette.flatMap(group => group.colors.map(color => [color.id, color])));
 const allItems = [
@@ -53,7 +52,7 @@ const sectionItems = {
 
 try {
   const saved = JSON.parse(sessionStorage.getItem(storeKey) || "{}");
-  if (saved.colors) state.colors = saved.colors.filter(id => shades.has(id)).slice(0, 2);
+  if (Array.isArray(saved.colors)) state.colors = saved.colors.filter(id => shades.has(id)).slice(0, paletteLimit);
   if (saved.choices) {
     for (const [key, options] of Object.entries(saved.choices)) {
       const list = sectionItems[key];
@@ -68,7 +67,6 @@ try {
   }
   state.undecided = Boolean(saved.undecided) && !state.colors.length;
   state.reached = Math.min(4, Math.max(0, Number(saved.reached) || 0));
-  if (guestTabs.includes(saved.tab) && sectionItems[saved.tab].length) state.tab = saved.tab;
   state.family = catalog.palette.find(group => group.colors.some(color => color.id === state.colors[0]))?.id || "";
 } catch {
   // The preview remains usable when session storage is unavailable.
@@ -76,8 +74,8 @@ try {
 
 function save() {
   try {
-    const { colors, choices, extras, undecided, reached, tab } = state;
-    sessionStorage.setItem(storeKey, JSON.stringify({ colors, choices, extras, undecided, reached, tab }));
+    const { colors, choices, extras, undecided, reached } = state;
+    sessionStorage.setItem(storeKey, JSON.stringify({ colors, choices, extras, undecided, reached }));
   } catch {
     // Selections remain available in memory until this tab closes.
   }
@@ -114,9 +112,9 @@ function home() {
     <div class="wrap how-inner">
       <div><h2>Как это работает</h2></div>
       <ol>
-        <li><strong>Выберите палитру</strong><p>Один или два оттенка из коллекции.</p></li>
-        <li><strong>Соберите три зоны</strong><p>Церемония, президиум и гостевые столы.</p></li>
-        <li><strong>Сохраните подборку</strong><p>Укажите число гостей и детали свадьбы в конце.</p></li>
+        <li><img src="assets/frents-ribbon-process.webp" alt="" width="480" height="480" loading="lazy"><div><strong>Выберите палитру</strong><p>До трёх оттенков из коллекции.</p></div></li>
+        <li><img src="assets/frents-setting.webp" alt="" width="480" height="480" loading="lazy"><div><strong>Соберите три зоны</strong><p>Церемония, президиум и гостевые столы.</p></div></li>
+        <li><img src="assets/frents-invitation.webp" alt="" width="480" height="480" loading="lazy"><div><strong>Сохраните подборку</strong><p>Укажите число гостей и детали свадьбы в конце.</p></div></li>
       </ol>
     </div>
   </section>
@@ -137,7 +135,7 @@ function palette() {
     ${catalog.palette.map(group => `<button class="pill" data-family="${attr(group.id)}" ${pressed(active?.id === group.id)}>${escapeHtml(group.label)}</button>`).join("")}
   </div>
   <div class="palette-options">
-    <p class="hint">${selectedNames ? "Выбрано: " + escapeHtml(selectedNames) : "Можно выбрать до двух оттенков."}</p>
+    <p class="hint">${selectedNames ? "Выбрано: " + escapeHtml(selectedNames) : "Можно выбрать до трёх оттенков."}</p>
     <button class="pill" data-undecided ${pressed(state.undecided)}>Подберём вместе</button>
   </div>
   <p class="hint feedback" id="palette-limit" aria-live="polite"></p>
@@ -272,55 +270,50 @@ function extraCard(key, item) {
   return card(active, { key, title: item.title, variantList, shadeLine, extra: true });
 }
 
-function presidium() {
-  const key = state.presidiumTab;
-  const hints = {
-    presidiumBackdrops: "Выберите форму задника. Цветовые варианты доступны в карточке.",
-    presidiumLinens: "Прямоугольные скатерти для стола пары. Размер уточним по площадке.",
-    presidiumFlorals: "Выберите расположение цветов у стола пары. Гамму композиции согласуем вместе.",
-  };
-  return `<div class="pill-list presidium-tabs" role="group" aria-label="Части президиума">
-    ${presidiumParts.map(part => `<button class="pill" data-presidium-tab="${part}" ${pressed(part === key)}>${sectionNames[part]}</button>`).join("")}
-  </div>
-  <h2 class="subsection-title">${sectionNames[key]}</h2>
-  <p class="hint section-hint">${hints[key]}</p>
-  ${key === "presidiumBackdrops" ? groupedCollection(key) : flatCollection(key)}
-  ${extras("presidium")}`;
+function zoneLinks(keys, label) {
+  return `<nav class="zone-links" aria-label="${attr(label)}">
+    ${keys.map(key => `<a href="#part-${key}">${escapeHtml(sectionNames[key])}</a>`).join("")}
+  </nav>`;
 }
-function tables() {
-  const tabs = guestTabs.filter(key => sectionItems[key].length);
-  const mini = state.tab === "guestSets";
+
+function zonePart(key, body) {
+  return `<section class="zone-part" aria-labelledby="part-${key}">
+    <h2 id="part-${key}" class="subsection-title" tabindex="-1">${escapeHtml(sectionNames[key])}</h2>
+    ${body}
+  </section>`;
+}
+
+function presidium() {
+  return `${zoneLinks(presidiumParts, "Части президиума")}
+    ${zonePart("presidiumBackdrops", groupedCollection("presidiumBackdrops"))}
+    ${zonePart("presidiumLinens", flatCollection("presidiumLinens"))}
+    ${zonePart("presidiumFlorals", flatCollection("presidiumFlorals"))}
+    ${extras("presidium")}`;
+}function tables() {
+  const keys = tableKeys();
   return `<p class="hint selection-hint">В комплект входят композиции и цветные салфетки. Бархатные скатерти доступны по условиям спецпредложения.</p>
-    <div class="pill-list" role="group" aria-label="Категории для гостевого стола">
-    ${tabs.map(key => `<button class="pill" data-tab="${key}" ${pressed(key === state.tab)}>${key === "guestSets" ? "Готовые сеты" : sectionNames[key]}</button>`).join("")}
-    </div>
-    ${mini ? notice("Сохраните понравившийся готовый сет. Состав и стоимость уточним по выбранному комплекту.") : ""}
-    ${state.tab === "tablecloths" ? notice("Бархатные скатерти доступны по условиям спецпредложения. Форму и нужное количество уточним на вашу дату.") : ""}
-    ${flatCollection(state.tab)}
+    ${zoneLinks(keys, "Элементы гостевого стола")}
+    ${keys.map(key => zonePart(key, flatCollection(key))).join("")}
     <details class="subsection" data-panel="ready-sets" ${state.expanded["ready-sets"] ? "open" : ""}>
       <summary>Готовые гостевые сеты</summary>
-      <p class="hint">Если удобнее выбрать сервировку целиком, посмотрите готовые сеты Ameli Rental. Такой сет согласуется отдельно. Название понравившегося сета можно указать ниже.</p>
+      <p class="hint">Готовые сеты из каталога согласуются отдельно.</p>
       <a class="plain catalog-link" href="https://catalog.ameli-rental.ru/catalog/gostevye-stoly-bop" target="_blank" rel="noopener">Посмотреть сеты в каталоге ↗</a>
       ${noteInput("ready-set", "Понравившийся сет", "Название или ссылка")}
     </details>${extras("tables")}`;
 }
-
 function formatChoice(key) {
   const [id, alternate] = selected(key);
   return [items.get(id)?.title, items.get(alternate)?.title];
 }
 
 function tableKeys() {
-  const separate = ["compositions", "napkins", "tablecloths"];
-  if (!sectionItems.guestSets.length) return separate;
-  return state.tab === "guestSets" ? ["guestSets"] : separate;
+  return guestTabs.filter(key => sectionItems[key].length);
 }
-
-function recapRow(title, value, alt, step, tab = "") {
+function recapRow(title, value, alt, step, part = "") {
   return `<div class="recap-row">
     <strong>${escapeHtml(title)}</strong>
     <p>${escapeHtml(value || "Пока не выбрано")}${alt ? `<br>Запасной: ${escapeHtml(alt)}` : ""}</p>
-    <button class="plain" data-go="${step}" ${tab ? `data-${presidiumParts.includes(tab) ? "presidium-tab" : "tab"}="${attr(tab)}"` : ""} aria-label="Изменить: ${attr(title)}">Изменить ↗</button>
+    <button class="plain" data-go="${step}" ${part ? `data-part="${attr(part)}"` : ""} aria-label="Изменить: ${attr(title)}">Изменить ↗</button>
   </div>`;
 }
 
@@ -381,20 +374,16 @@ function recap() {
 }
 
 const screens = [
-  ["Выберите палитру", "Отметьте до двух оттенков. По ним конструктор подберёт варианты с готовыми превью.", palette],
+  ["Выберите палитру", "Выберите до трёх оттенков. По ним можно отфильтровать варианты.", palette],
   ["Зона церемонии", "Выберите форму и оттенок в карточке. Можно сохранить основной и запасной варианты.", ceremony],
   ["Президиум", "Соберите оформление стола пары по частям: задник, скатерть и цветочная композиция.", presidium],
-  ["Гостевые столы", "Сразу показаны все варианты в выбранной категории. При желании включите фильтр по палитре.", tables],
+  ["Гостевые столы", "Композиции, салфетки и скатерти на одной странице. При желании включите фильтр по палитре.", tables],
   ["Ваше оформление", "Проверьте выбор и добавьте детали свадьбы, если они уже известны.", recap],
 ];
 
 function nextLabel() {
-  if (state.step === 3) return "Проверить выбор";
-  const nextPart = presidiumParts[presidiumParts.indexOf(state.presidiumTab) + 1];
-  if (state.step === 2 && nextPart) return "Дальше: " + sectionNames[nextPart].toLowerCase();
-  return "Продолжить";
+  return state.step === 3 ? "Проверить выбор" : "Продолжить";
 }
-
 function aside() {
   const ceremonyTitle = formatChoice("ceremony")[0];
   const presidiumTitle = presidiumParts.map(key => formatChoice(key)[0]).filter(Boolean).join(" · ");
@@ -414,8 +403,6 @@ function aside() {
 function wizard() {
   const [title, lead, section] = screens[state.step];
   const back = state.step === 0 ? "home" : state.step - 1;
-  const partIndex = presidiumParts.indexOf(state.presidiumTab);
-  const backAction = state.step === 2 && partIndex > 0 ? "presidium-back" : back;
   return `<div class="wrap">
     <nav class="step-bar" aria-label="Шаги конструктора">${steps.map((label, index) => `<button class="step-tab${index < state.reached && index !== state.step ? " visited" : ""}" data-go="${index}" ${index === state.step ? 'aria-current="step"' : ""} ${index > state.reached ? "disabled" : ""}><span class="step-number">${index + 1}</span>${label}</button>`).join("")}</nav>
     <div class="wizard-layout">
@@ -424,7 +411,7 @@ function wizard() {
           <h1 id="view-title" tabindex="-1">${title}</h1><p>${lead}</p></div>
         ${section()}
         ${state.step < 4 ? `<div class="step-actions step-nav-actions">
-          <button class="plain" data-go="${backAction}">${brandIcon("right", "icon-back")} Назад</button>
+          <button class="plain" data-go="${back}">${brandIcon("right", "icon-back")} Назад</button>
           <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${nextLabel()} ${brandIcon("right")}</button>
         </div>` : ""}
       </section>
@@ -456,13 +443,7 @@ function notify(messageText) {
   document.querySelector("#announce").textContent = messageText;
 }
 
-function transition(action) {
-  const partIndex = presidiumParts.indexOf(state.presidiumTab);
-  if (state.step === 2 && (action === "presidium-back" || (action === "next" && partIndex < presidiumParts.length - 1))) {
-    state.presidiumTab = presidiumParts[partIndex + (action === "presidium-back" ? -1 : 1)];
-    render({ focusHeading: true });
-    return;
-  }
+function transition(action, part = "") {
   if (action === "next" && state.step === 0 && !hasPalette()) return;
   if (action === "summary" && !hasPalette()) action = "start";
   const destinations = { home: -1, start: 0, summary: 4, next: state.step + 1 };
@@ -470,21 +451,24 @@ function transition(action) {
   if (!Number.isInteger(next) || next < -1 || next > 4) return;
   state.step = next;
   state.reached = Math.max(next, state.reached);
-  if (next === 4 && action === "summary") state.reached = 4;
   save();
   render({ focusHeading: true });
+  if (part && sectionItems[part]) {
+    const heading = document.getElementById("part-" + part);
+    heading?.scrollIntoView({ block: "start" });
+    heading?.focus({ preventScroll: true });
+  }
 }
-
 function selectTone(id) {
   const index = state.colors.indexOf(id);
   if (index >= 0) {
     state.colors.splice(index, 1);
-  } else if (state.colors.length < 2) {
+  } else if (state.colors.length < paletteLimit) {
     state.colors.push(id);
     state.undecided = false;
   } else {
-    document.querySelector("#palette-limit").textContent = "Можно выбрать два оттенка. Снимите один из выбранных.";
-    notify("Можно выбрать два оттенка. Снимите один из выбранных.");
+    document.querySelector("#palette-limit").textContent = "Можно выбрать до трёх оттенков. Снимите один из выбранных.";
+    notify("Можно выбрать до трёх оттенков. Снимите один из выбранных.");
     return;
   }
   state.filters = {};
@@ -633,13 +617,13 @@ async function exportImage() {
   if (details) paintLines(ctx, details, 56, 210, 968, 29, 2);
   if (colors.length) {
     colors.forEach((color, index) => {
-      const x = 56 + index * 470;
+      const x = 56 + index * 326;
       ctx.fillStyle = color.hex;
-      ctx.fillRect(x, 259, 44, 44);
+      ctx.fillRect(x, 259, 38, 38);
       ctx.strokeStyle = "#d7d6cd";
-      ctx.strokeRect(x, 259, 44, 44);
+      ctx.strokeRect(x, 259, 38, 38);
       ctx.fillStyle = "#303330";
-      paintLines(ctx, color.label, x + 62, 288, 400, 27, 1);
+      paintLines(ctx, color.label, x + 50, 285, 262, 25, 2);
     });
   } else {
     ctx.fillText("Палитру подберём вместе", 56, 290);
@@ -719,7 +703,7 @@ document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
   const data = button.dataset;
-  if (data.go !== undefined) transition(data.go);
+  if (data.go !== undefined) transition(data.go, data.part);
   if (data.family !== undefined) {
     state.family = data.family;
     render({ target: { family: data.family } });
@@ -756,15 +740,6 @@ document.addEventListener("click", event => {
     state.extras[data.key] = [...options];
     save();
     render({ target: { extra: data.extra, key: data.key } });
-  }
-  if (data.presidiumTab) {
-    state.presidiumTab = data.presidiumTab;
-    render({ target: { presidiumTab: data.presidiumTab } });
-  }
-  if (data.tab) {
-    state.tab = data.tab;
-    save();
-    render({ target: { tab: data.tab } });
   }
   if (data.more) {
     state.expanded[data.more] = true;
