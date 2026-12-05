@@ -1,0 +1,115 @@
+name: Test Set Decor preview
+
+on:
+  push:
+    branches: [preview/set-decor-wizard]
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install Chromium test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/set-decor-check" --no-audit --no-fund playwright@1.52.0
+          "$RUNNER_TEMP/set-decor-check/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check desktop and mobile wizard
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const path = require('node:path');
+          const { pathToFileURL } = require('node:url');
+          const { readFile } = require('node:fs/promises');
+          const { chromium } = require(path.join(process.env.RUNNER_TEMP, 'set-decor-check/node_modules/playwright'));
+          const address = pathToFileURL(path.resolve('set-decor-preview/index.html')).href;
+
+          async function checkPage(page) {
+            const metrics = await page.evaluate(async () => {
+              await document.fonts.ready;
+              const images = [...document.images];
+              const outcomes = await Promise.allSettled(images.map(img => {
+                img.loading = 'eager';
+                return img.decode();
+              }));
+              return {
+                width: document.documentElement.scrollWidth,
+                viewport: innerWidth,
+                failed: outcomes.flatMap((result, index) => result.status === 'rejected' ? [images[index].src] : []),
+              };
+            });
+            assert.deepEqual(metrics.failed, []);
+            assert(metrics.width <= metrics.viewport + 1, JSON.stringify(metrics));
+          }
+
+          async function test(browser, viewport) {
+            const context = await browser.newContext({ viewport, acceptDownloads: true });
+            const page = await context.newPage();
+            const errors = [];
+            page.on('pageerror', error => errors.push(error.message));
+            await page.goto(address);
+            await checkPage(page);
+            await page.locator('.hero [data-go="start"]').click();
+            await page.locator('[data-tone="green-tea"]').click();
+            const next = () => page.locator('.step-actions [data-go="next"]').click();
+            await next();
+            assert.match(await page.locator('.empty').innerText(), /нет точного совпадения/);
+            await page.locator('.empty [data-mode="all"]').click();
+            await checkPage(page);
+            const cards = page.locator('.card-grid').first().locator('.card');
+            await cards.nth(0).locator('[data-select]').click();
+            await cards.nth(1).locator('[data-reserve]').click();
+            await cards.nth(2).locator('[data-reserve]').click();
+            assert.equal(await page.locator('[data-reserve][aria-pressed="true"]').count(), 1);
+            assert.equal(await page.locator('[data-select][aria-pressed="true"]').count(), 1);
+            await cards.nth(2).locator('[data-select]').click();
+            assert.equal(await cards.nth(2).locator('[data-select]').getAttribute('aria-pressed'), 'true');
+            await next();
+            await page.locator('[data-select]').first().click();
+            await page.locator('[data-panel="presidium-wishes"] summary').click();
+            await page.locator('[data-note="drape"]').fill('Уточнить оттенок');
+            await next();
+            await page.locator('[data-tab="napkins"]').click();
+            await page.locator('[data-select="N31"]').click();
+            await checkPage(page);
+            await next();
+            await page.locator('[data-field="guests"]').fill('67');
+            assert.match(await page.locator('#counts').innerText(), /7 столов/);
+            await page.locator('[data-field="names"]').fill('Анна и Александр');
+            const [download] = await Promise.all([
+              page.waitForEvent('download'),
+              page.locator('[data-download]').click(),
+            ]);
+            const text = await readFile(await download.path(), 'utf8');
+            for (const expected of [/Анна и Александр/, /Зелёный чай/i, /Запасной вариант/, /Уточнить оттенок/]) {
+              assert.match(text, expected);
+            }
+            await page.getByRole('button', { name: 'Изменить: Церемония' }).click();
+            assert.match(await page.locator('h1').innerText(), /Зона церемонии/);
+            await page.locator('.step-tab[data-go="4"]').click();
+            assert.equal(await page.locator('[data-field="guests"]').inputValue(), '67');
+            await checkPage(page);
+            assert.deepEqual(errors, []);
+            console.log('Passed', viewport.width, 'px');
+            await context.close();
+          }
+
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+                await test(browser, viewport);
+              }
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          JS
