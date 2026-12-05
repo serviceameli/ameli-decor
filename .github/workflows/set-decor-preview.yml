@@ -58,6 +58,28 @@ jobs:
             await page.goto(address);
             await page.locator('.hero').waitFor();
             await checkPage(page);
+            const brand = await page.evaluate(() => {
+              const style = selector => getComputedStyle(document.querySelector(selector));
+              return {
+                heading: style('.hero h1').fontFamily,
+                headingWeight: style('.hero h1').fontWeight,
+                emphasis: style('.hero h1 em').fontStyle,
+                bodyWeight: style('body').fontWeight,
+                cta: style('.hero .button').backgroundColor,
+                photoRadius: style('.hero figure img').borderTopLeftRadius,
+                nextIcon: Boolean(document.querySelector('.hero .button .brand-icon path')),
+                loaded: [...document.fonts].filter(face => face.family === 'Montserrat' && face.status === 'loaded')
+                  .map(face => face.weight).sort(),
+              };
+            });
+            assert.match(brand.heading, /^Montserrat/);
+            assert.equal(brand.headingWeight, '500');
+            assert.equal(brand.emphasis, 'normal');
+            assert.equal(brand.bodyWeight, '400');
+            assert.equal(brand.cta, 'rgb(239, 223, 162)');
+            assert.equal(brand.photoRadius, '18px');
+            assert.equal(brand.nextIcon, true);
+            assert.deepEqual(brand.loaded, ['400', '500']);
             await page.locator('.hero [data-go="start"]').click();
             assert.equal(await page.locator('.tone').count(), 25);
             assert.equal(await page.locator('.tone img').count(), 0);

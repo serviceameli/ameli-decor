@@ -1,7 +1,24 @@
 "use strict";
 
 const catalog = window.SET_DECOR_CATALOG;
+const hero = {
+  ...catalog.hero,
+  image: "assets/frents-portfolio.jpg",
+  alt: "Сервировка Амели с пудровыми бокалами, светлым текстилем и цветами",
+};
 const main = document.querySelector("#main");
+// Navigation shapes from the Ameli Decor wedding icon component.
+const brandIconPaths = {
+  "arrow": "M7 17 17 7M7 7h10v10",
+  "right": "M5 12h14m-6-6 6 6-6 6",
+  "bag": "M6 7h12l2 14H4L6 7Zm3 0V5a3 3 0 0 1 6 0v2",
+  "eye": "M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  "check": "m5 12 4 4L19 6"
+};
+function brandIcon(name, className = "") {
+  return `<svg class="brand-icon ${className}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${brandIconPaths[name]}"></path></svg>`;
+}
+
 const steps = ["Палитра", "Церемония", "Президиум", "Гостевые столы", "Ваш выбор"];
 const presidiumParts = ["presidiumBackdrops", "presidiumLinens", "presidiumFlorals"];
 const sectionNames = {
@@ -26,7 +43,7 @@ const allItems = [
   ...Object.values(catalog.extras).flatMap(list => list.flatMap(item => [item, ...(item.variants || [])])),
 ];
 const items = new Map(allItems.map(item => [item.id, item]));
-const photos = new Map([catalog.hero, ...catalog.portfolio].map(item => [item.id, item]));
+const photos = new Map([hero, ...catalog.portfolio].map(item => [item.id, item]));
 const sectionItems = {
   ceremony: catalog.ceremony.flatMap(group => group.variants),
   presidiumBackdrops: catalog.presidiumBackdrops.flatMap(group => group.variants),
@@ -81,18 +98,17 @@ const notice = text => `<p class="notice">${escapeHtml(text)}</p>`;
 const extrasText = key => (state.extras[key] || []).map(id => items.get(id)?.title).filter(Boolean).join(", ");
 
 function home() {
-  const hero = catalog.hero;
   return `<section class="wrap hero">
     <div class="hero-copy">
       <p class="kicker">Конструктор оформления</p>
       <h1 id="view-title" tabindex="-1">Свадебный декор<br><em>под ключ</em></h1>
       <p>Оформляем церемонию, стол пары и гостевые столы. Соберите свой вариант из нашей коллекции и сохраните подборку для обсуждения с декоратором.</p>
       <div class="hero-actions">
-        <button class="button" data-go="start">Собрать оформление <span aria-hidden="true">↗</span></button>
+        <button class="button" data-go="start">Собрать оформление ${brandIcon("arrow")}</button>
         <a class="plain" href="#portfolio">Посмотреть работы</a>
       </div>
     </div>
-    <figure>${image(hero, `fetchpriority="high" style="object-position:${attr(hero.position || "center")}"`)}<figcaption>${escapeHtml(hero.alt)} · Портфолио Амели Декор</figcaption></figure>
+    <figure>${image(hero, 'fetchpriority="high"')}<figcaption>${escapeHtml(hero.alt)} · Портфолио Амели Декор</figcaption></figure>
   </section>
   <section class="how" id="how">
     <div class="wrap how-inner">
@@ -130,7 +146,7 @@ function palette() {
     <div class="palette-grid">${group.colors.map(color => {
       const checked = state.colors.includes(color.id);
       return `<button class="tone" data-tone="${attr(color.id)}" ${pressed(checked)} style="--tone:${attr(color.hex)}">
-        <span class="tone-visual" aria-hidden="true">${checked ? '<span class="tone-check">✓</span>' : ""}</span>
+        <span class="tone-visual" aria-hidden="true">${checked ? `<span class="tone-check">${brandIcon("check")}</span>` : ""}</span>
         <span class="tone-copy">${escapeHtml(color.label)}</span>
       </button>`;
     }).join("")}</div>
@@ -169,6 +185,7 @@ function card(item, { key, title = item.title, variantList = "", shadeLine = "",
   return `<article class="card${current ? " selected" : ""}">
     <button class="image-button card-visual" data-photo="${attr(item.id)}" aria-label="Открыть: ${attr(item.title)}">
       ${image(item, `loading="lazy"${contain ? ' class="contain"' : ""}`)}
+      <span class="photo-open">${brandIcon("eye")}</span>
       ${item.visualTag || item.visualization ? `<small class="visual-label">${escapeHtml(item.visualTag || "Визуализация")}</small>` : ""}
     </button>
     <div class="card-copy">
@@ -357,8 +374,8 @@ function recap() {
   <p class="hint">Доставка, монтаж и демонтаж входят в оформление под ключ. Наличие, состав и стоимость уточняются при согласовании.</p>
   <p class="hint">Тестовая подборка сохраняется у вас.</p>
   <div class="step-actions">
-    <button class="plain" data-go="3">← Назад</button>
-    <button class="button" data-download>Скачать подборку <span aria-hidden="true">↓</span></button>
+    <button class="plain" data-go="3">${brandIcon("right", "icon-back")} Назад</button>
+    <button class="button" data-download>Скачать подборку ${brandIcon("right", "icon-download")}</button>
   </div>
   <p class="hint" id="export-status" role="status"></p>`;
 }
@@ -390,7 +407,7 @@ function aside() {
       <li><span>Президиум</span><b>${escapeHtml(presidiumTitle || "Пока не выбран")}</b></li>
       <li><span>Гостевые столы</span><b>${escapeHtml(tableTitles.join(" · ") || "Пока не выбраны")}</b></li>
     </ul>
-    <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${nextLabel()} <span aria-hidden="true">→</span></button>
+    <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${nextLabel()} ${brandIcon("right")}</button>
   </aside>`;
 }
 
@@ -407,8 +424,8 @@ function wizard() {
           <h1 id="view-title" tabindex="-1">${title}</h1><p>${lead}</p></div>
         ${section()}
         ${state.step < 4 ? `<div class="step-actions step-nav-actions">
-          <button class="plain" data-go="${backAction}">← Назад</button>
-          <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${nextLabel()} <span aria-hidden="true">→</span></button>
+          <button class="plain" data-go="${backAction}">${brandIcon("right", "icon-back")} Назад</button>
+          <button class="button" data-go="next" ${state.step === 0 && !hasPalette() ? "disabled" : ""}>${nextLabel()} ${brandIcon("right")}</button>
         </div>` : ""}
       </section>
       ${state.step < 4 ? aside() : ""}
@@ -422,8 +439,8 @@ function render({ focusHeading = false, target = null } = {}) {
   const header = document.querySelector("#header-action");
   header.dataset.go = state.step < 0 ? "start" : "summary";
   header.innerHTML = state.step < 0
-    ? 'Собрать декор <span aria-hidden="true">↗</span>'
-    : 'Моя подборка <span aria-hidden="true">↗</span>';
+    ? `Собрать декор ${brandIcon("arrow")}`
+    : `Моя подборка ${brandIcon("bag")}`;
   if (focusHeading) {
     window.scrollTo(0, 0);
     document.querySelector("#view-title").focus({ preventScroll: true });
@@ -571,7 +588,7 @@ function paintLines(ctx, value, x, y, width, leading, limit) {
 }
 
 function paintPreviewImage(ctx, picture, x, y, width, height, color) {
-  ctx.fillStyle = color || "#f2e9d6";
+  ctx.fillStyle = color || "#f1eee7";
   ctx.fillRect(x, y, width, height);
   if (!picture) return;
   const crop = Math.max(width / picture.naturalWidth, height / picture.naturalHeight);
@@ -584,7 +601,7 @@ async function exportImage() {
   await document.fonts.ready;
   const rows = exportRows();
   const colors = state.colors.map(id => shades.get(id)).filter(Boolean);
-  const parts = rows.length ? rows : [{ name: "Конструктор", main: { title: "Подборка свадебного декора", image: catalog.hero.image } }];
+  const parts = rows.length ? rows : [{ name: "Конструктор", main: { title: "Подборка свадебного декора", image: hero.image } }];
   const pictures = await Promise.all(parts.map(row => loadExportImage(row.main.image)));
   const extras = [
     ...["ceremony", "presidium", "tables"].flatMap(key => [extrasText(key), state.notes["extras-" + key]]),
@@ -597,18 +614,18 @@ async function exportImage() {
   const cardCount = Math.ceil(parts.length / 2);
   canvas.height = 354 + cardCount * 378 + (extras.length ? 75 + extras.length * 52 : 0) + 82;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fbfaf7";
+  ctx.fillStyle = "#faf9f4";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#343536";
-  ctx.font = '500 39px Cormorant, Georgia, serif';
-  ctx.fillText("Амели декор.", 56, 70);
-  ctx.fillStyle = "#c9b17d";
+  ctx.fillStyle = "#303330";
+  ctx.font = '500 34px Montserrat, Arial, sans-serif';
+  ctx.fillText("Амели Декор.", 56, 70);
+  ctx.fillStyle = "#b8a23e";
   ctx.fillRect(56, 91, 968, 2);
-  ctx.fillStyle = "#343536";
-  ctx.font = '500 65px Cormorant, Georgia, serif';
+  ctx.fillStyle = "#303330";
+  ctx.font = '500 54px Montserrat, Arial, sans-serif';
   ctx.fillText("Ваше свадебное оформление", 56, 164);
-  ctx.font = '500 22px Montserrat, Arial, sans-serif';
-  ctx.fillStyle = "#696b6c";
+  ctx.font = '400 22px Montserrat, Arial, sans-serif';
+  ctx.fillStyle = "#60625e";
   const date = state.form.date?.split("-").reverse().join(".");
   const details = [
     state.form.names, date, state.form.venue, state.form.guests && state.form.guests + " гостей",
@@ -619,9 +636,9 @@ async function exportImage() {
       const x = 56 + index * 470;
       ctx.fillStyle = color.hex;
       ctx.fillRect(x, 259, 44, 44);
-      ctx.strokeStyle = "#e5e0d5";
+      ctx.strokeStyle = "#d7d6cd";
       ctx.strokeRect(x, 259, 44, 44);
-      ctx.fillStyle = "#343536";
+      ctx.fillStyle = "#303330";
       paintLines(ctx, color.label, x + 62, 288, 400, 27, 1);
     });
   } else {
@@ -632,36 +649,36 @@ async function exportImage() {
     const y = 338 + Math.floor(index / 2) * 378;
     ctx.fillStyle = "#fffefa";
     ctx.fillRect(x, y, 468, 354);
-    ctx.strokeStyle = "#e5e0d5";
+    ctx.strokeStyle = "#d7d6cd";
     ctx.strokeRect(x, y, 468, 354);
     const color = shades.get(row.main.color || row.main.colors?.[0]) || colors[0];
     paintPreviewImage(ctx, pictures[index], x + 1, y + 1, 466, 206, color?.hex);
-    ctx.fillStyle = "#696b6c";
-    ctx.font = '600 19px Montserrat, Arial, sans-serif';
+    ctx.fillStyle = "#60625e";
+    ctx.font = '500 19px Montserrat, Arial, sans-serif';
     paintLines(ctx, row.name, x + 16, y + 235, 435, 24, 1);
-    ctx.fillStyle = "#343536";
-    ctx.font = '500 33px Cormorant, Georgia, serif';
+    ctx.fillStyle = "#303330";
+    ctx.font = '500 28px Montserrat, Arial, sans-serif';
     paintLines(ctx, row.main.title, x + 16, y + 267, 435, 31, 2);
     if (row.alternate) {
-      ctx.fillStyle = "#696b6c";
-      ctx.font = '500 17px Montserrat, Arial, sans-serif';
+      ctx.fillStyle = "#60625e";
+      ctx.font = '400 17px Montserrat, Arial, sans-serif';
       paintLines(ctx, "Запасной: " + row.alternate.title, x + 16, y + 330, 435, 20, 1);
     }
   });
   let y = 354 + cardCount * 378;
   if (extras.length) {
-    ctx.fillStyle = "#343536";
-    ctx.font = '500 37px Cormorant, Georgia, serif';
+    ctx.fillStyle = "#303330";
+    ctx.font = '500 29px Montserrat, Arial, sans-serif';
     ctx.fillText("Дополнительно", 56, y + 18);
     y += 52;
-    ctx.font = '500 20px Montserrat, Arial, sans-serif';
+    ctx.font = '400 20px Montserrat, Arial, sans-serif';
     extras.forEach(text => {
       paintLines(ctx, text, 56, y, 968, 24, 2);
       y += 52;
     });
   }
-  ctx.fillStyle = "#696b6c";
-  ctx.font = '500 17px Montserrat, Arial, sans-serif';
+  ctx.fillStyle = "#60625e";
+  ctx.font = '400 17px Montserrat, Arial, sans-serif';
   ctx.fillText("Наличие, состав и стоимость уточняются при согласовании.", 56, canvas.height - 40);
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("Не удалось сохранить картинку")), "image/png");
