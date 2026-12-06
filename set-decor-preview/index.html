@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#faf9f4">
+  <meta name="description" content="Пошаговый подбор свадебного декора Ameli Rental">
+  <title>Конструктор свадебного декора · Set Decor</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="catalog.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <button class="wordmark" type="button" data-go="home" aria-label="Амели Декор, главная">Амели Декор<span>.</span></button>
+      <nav aria-label="На главной" id="home-nav">
+        <a href="#how">Как это работает</a>
+        <a href="#portfolio">Портфолио</a>
+      </nav>
+      <button class="plain header-action" type="button" id="header-action" data-go="start">Собрать декор <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>Амели Декор <span>Конструктор оформления</span></p>
+      <small>Тестовая версия конструктора</small>
+    </div>
+  </footer>
+  <div id="announce" role="status" class="sr-only"></div>
+  <dialog id="image-dialog" aria-labelledby="dialog-title">
+    <form method="dialog"><button class="dialog-close" aria-label="Закрыть">×</button></form>
+    <img id="dialog-image" alt="">
+    <div class="dialog-copy" id="dialog-copy"></div>
+  </dialog>
+  <noscript><p class="wrap">Для работы конструктора включите JavaScript.</p></noscript>
+</body>
+</html>
