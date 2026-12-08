@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {packageCounts,additionalSections} from './model.mjs';
 const data=JSON.parse(await fs.readFile('content.json','utf8'));
 if(data.packages.length!==9||data.palette.length!==20)throw new Error('Ожидаются 9 пакетов и 20 цветов');
@@ -53,3 +54,32 @@ for(const [file,source] of Object.entries(sources)){
 await fs.writeFile('dist/content.json',content);
 for(const asset of assets){await fs.mkdir(path.dirname(path.join('dist',asset)),{recursive:true});await fs.copyFile(asset,path.join('dist',asset));}
 console.log(`Готово: 9 пакетов, 20 цветов, ${assets.size} проверенных файлов. Версия ${version}.`);
+
+// The Timeweb release keeps the previous site's public assets available for cached pages.
+// GitHub Pages and the standard ZIP still use the legacy build as a fallback.
+if (process.argv.includes('--constructor') || process.env.GITHUB_WORKFLOW === 'Publish setdecor to Timeweb') {
+  execFileSync('git', ['submodule', 'update', '--init', '--checkout', '--depth', '1', '--', 'constructor'], {stdio: 'inherit'});
+  const constructorGit = (...args) => execFileSync('git', ['-C', 'constructor', ...args], {encoding: 'utf8'});
+  const revision = constructorGit('rev-parse', 'HEAD').trim();
+  constructorGit('diff-index', '--quiet', 'HEAD', '--');
+  const publicPath = 'assets/constructor';
+  const constructorFiles = constructorGit('ls-files', '-z').split('\0').filter(file =>
+    /^(?:assets|fonts|vendor)\//.test(file) || /^[\w.-]+\.js$/.test(file),
+  );
+  for (const file of constructorFiles) {
+    const source = path.join('constructor', file);
+    const target = path.join('dist', publicPath, file);
+    if (!(await fs.lstat(source)).isFile()) throw new Error(`Expected a regular constructor file: ${file}`);
+    await fs.mkdir(path.dirname(target), {recursive: true});
+    await fs.copyFile(source, target);
+  }
+
+  // The root URL hosts the constructor while the existing receiver serves its files from assets/.
+  const constructorPage = (await fs.readFile('constructor/index.html', 'utf8'))
+    .replace('<head>', `<head>\n  <base href="/${publicPath}/">\n  <meta name="setdecor-constructor-revision" content="${revision}">`)
+    .replaceAll('href="#', 'href="/#')
+    .replace(/^ +<small>Тестовая версия конструктора<\/small>\n/m, '')
+    .replace(/^ +<p class="hint">Тестовая подборка сохраняется у вас\.<\/p>\n/m, '');
+  await fs.writeFile('dist/index.html', constructorPage);
+  console.log(`Конструктор ${revision}: ${constructorFiles.length} файлов.`);
+}
