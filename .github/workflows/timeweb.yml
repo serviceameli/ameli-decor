@@ -103,11 +103,34 @@ jobs:
             -o HostKeyAlias=217.149.19.37
           )
           # JSON manifest + raw file bytes. No tar/ZIP file or archive stream.
+          set +e
           python3 operations/stream_deploy.py dist "$GITHUB_SHA" \
             --manifest-sha256-output "$RUNNER_TEMP/setdecor-local-manifest.sha256" |
             ssh "${ssh_options[@]}" setdecor-deploy@217.149.19.37 \
               "deploy $GITHUB_SHA $GITHUB_RUN_NUMBER $GITHUB_RUN_ATTEMPT" \
               > "$RUNNER_TEMP/setdecor-deployment-result.json"
+          upload_statuses=("${PIPESTATUS[@]}")
+          set -e
+          if (( upload_statuses[0] != 0 || upload_statuses[1] != 0 )); then
+            python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          try:
+              result = json.loads((Path(os.environ['RUNNER_TEMP']) / 'setdecor-deployment-result.json').read_text())
+          except (OSError, ValueError):
+              result = {}
+          code = result.get('error', '')
+          if isinstance(code, str) and re.fullmatch(r'[a-z_]{1,80}', code):
+              print('::error::Timeweb deployment receiver rejected the release: ' + code)
+          else:
+              print('::error::Timeweb upload failed without a valid receiver error code.')
+          PY
+            printf 'Sender exit: %s; SSH/receiver exit: %s\n' "${upload_statuses[0]}" "${upload_statuses[1]}"
+            if (( upload_statuses[1] != 0 )); then
+              exit "${upload_statuses[1]}"
+            fi
+            exit "${upload_statuses[0]}"
+          fi
           python3 - <<'PY'
           import json, os, re
           from pathlib import Path
