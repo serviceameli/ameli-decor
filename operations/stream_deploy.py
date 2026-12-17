@@ -10,7 +10,7 @@ import stat
 import sys
 
 MAX_FILES = 3000
-MAX_BYTES = 200 * 1024 * 1024
+MAX_BYTES = 320 * 1024 * 1024
 MAX_HEADER = 1024 * 1024
 CORE = {'index.html', 'app.js', 'model.mjs', 'pdf.mjs', 'styles.css', 'content.json', 'robots.txt'}
 PREFIXES = {'assets', 'fonts', 'vendor'}
