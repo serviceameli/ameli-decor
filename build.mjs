@@ -66,6 +66,11 @@ if (process.argv.includes('--constructor') || process.env.GITHUB_WORKFLOW === 'P
   const constructorFiles = constructorGit('ls-files', '-z').split('\0').filter(file =>
     /^(?:assets|fonts|vendor)\//.test(file) || /^[\w.-]+\.js$/.test(file),
   );
+  if (constructorFiles.includes('presidium-scene.js')) {
+    const { validatePublishedLayers } = await import('./constructor/scripts/presidium-layers.mjs');
+    const linkedPositions = await validatePublishedLayers('constructor', constructorFiles);
+    console.log(`Фотослои президиума: ${linkedPositions} позиций.`);
+  }
   for (const file of constructorFiles) {
     const source = path.join('constructor', file);
     const target = path.join('dist', publicPath, file);
