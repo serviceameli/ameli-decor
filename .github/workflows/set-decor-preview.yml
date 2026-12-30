@@ -1,0 +1,169 @@
+name: Test Set Decor preview
+
+on:
+  push:
+    branches: [preview/set-decor-wizard]
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install Chromium test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/set-decor-check" --no-audit --no-fund playwright@1.52.0
+          "$RUNNER_TEMP/set-decor-check/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check desktop and mobile wizard
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 &
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const path = require('node:path');
+          const { readFile } = require('node:fs/promises');
+          const { chromium } = require(path.join(process.env.RUNNER_TEMP, 'set-decor-check/node_modules/playwright'));
+          const address = 'http://127.0.0.1:4173/set-decor-preview/';
+
+          async function checkPage(page) {
+            const metrics = await page.evaluate(async () => {
+              await document.fonts.ready;
+              const images = [...document.images].filter(img => img.getAttribute('src') && img.getClientRects().length);
+              const outcomes = await Promise.allSettled(images.map(img => {
+                img.loading = 'eager';
+                return img.decode();
+              }));
+              return {
+                width: document.documentElement.scrollWidth,
+                viewport: innerWidth,
+                failed: outcomes.flatMap((result, index) => result.status === 'rejected' ? [images[index].src] : []),
+              };
+            });
+            assert.deepEqual(metrics.failed, []);
+            assert(metrics.width <= metrics.viewport + 1, JSON.stringify(metrics));
+          }
+
+          async function test(browser, viewport) {
+            const context = await browser.newContext({ viewport, acceptDownloads: true });
+            const page = await context.newPage();
+            const errors = [];
+            page.on('pageerror', error => errors.push(error.message));
+            await page.goto(address);
+            await page.locator('.hero').waitFor();
+            await checkPage(page);
+            const brand = await page.evaluate(() => {
+              const style = selector => getComputedStyle(document.querySelector(selector));
+              return {
+                heading: style('.hero h1').fontFamily,
+                headingWeight: style('.hero h1').fontWeight,
+                emphasis: style('.hero h1 em').fontStyle,
+                bodyWeight: style('body').fontWeight,
+                cta: style('.hero .button').backgroundColor,
+                photoRadius: style('.hero figure img').borderTopLeftRadius,
+                nextIcon: Boolean(document.querySelector('.hero .button .brand-icon path')),
+                loaded: [...document.fonts].filter(face => face.family === 'Montserrat' && face.status === 'loaded')
+                  .map(face => face.weight).sort(),
+              };
+            });
+            assert.match(brand.heading, /^Montserrat/);
+            assert.equal(brand.headingWeight, '500');
+            assert.equal(brand.emphasis, 'normal');
+            assert.equal(brand.bodyWeight, '400');
+            assert.equal(brand.cta, 'rgb(239, 223, 162)');
+            assert.equal(brand.photoRadius, '18px');
+            assert.equal(brand.nextIcon, true);
+            assert.deepEqual(brand.loaded, ['400', '500']);
+            assert.equal(await page.locator('#how img').count(), 3);
+            const headerHeight = await page.locator('.site-header').evaluate(node => node.getBoundingClientRect().height);
+            assert(headerHeight <= 65);
+            await page.locator('.hero [data-go="start"]').click();
+            assert.equal(await page.locator('.tone').count(), 24);
+            assert.equal(await page.locator('[data-tone="ice-white"]').count(), 0);
+            const families = await page.locator('.palette-family h2').allTextContents();
+            assert.deepEqual(families.slice(-4), ['Розово-сиреневые', 'Красные', 'Зелёные', 'Синие']);
+            assert.equal(await page.locator('.palette-family').filter({ hasText: 'Красные' }).locator('[data-tone="garnet"]').count(), 1);
+            assert.equal(await page.locator('.tone img').count(), 0);
+            await page.locator('[data-tone="green-tea"]').click();
+            await page.locator('[data-tone="sakura-pink"]').click();
+            await page.locator('[data-tone="pearl"]').click();
+            await page.locator('[data-tone="navy"]').click();
+            assert.equal(await page.locator('.tone[aria-pressed="true"]').count(), 3);
+            assert.match(await page.locator('#palette-limit').innerText(), /трёх/);
+            await page.locator('[data-tone="sakura-pink"]').click();
+            await page.locator('[data-tone="pearl"]').click();
+            const next = () => page.locator('.step-actions [data-go="next"]').click();
+            await next();
+            assert.match(await page.locator('.empty').innerText(), /нет точного совпадения/);
+            await page.locator('.empty [data-mode="all"]').click();
+            await checkPage(page);
+            const cards = page.locator('.card-grid').first().locator('.card');
+            await cards.nth(0).locator('[data-select]').click();
+            await cards.nth(1).locator('[data-reserve]').click();
+            await cards.nth(2).locator('[data-reserve]').click();
+            assert.equal(await page.locator('[data-reserve][aria-pressed="true"]').count(), 1);
+            assert.equal(await page.locator('[data-select][aria-pressed="true"]').count(), 1);
+            await cards.nth(2).locator('[data-select]').click();
+            assert.equal(await cards.nth(2).locator('[data-select]').getAttribute('aria-pressed'), 'true');
+            await page.locator('.extras-section [data-extra]').first().click();
+            await next();
+            assert.equal(await page.getByRole('heading', { name: 'Дополнительный декор' }).count(), 1);
+            assert.equal(await page.locator('.zone-part').count(), 3);
+            await page.locator('[data-select^="backdrop-"]').first().click();
+            await page.locator('[data-select^="presidium-linen-"]').first().click();
+            await page.locator('[data-select^="presidium-floral-"]').first().click();
+            await page.locator('[data-note="drape"]').fill('Уточнить оттенок');
+            await next();
+            assert.equal(await page.locator('.zone-part').count(), 3);
+            assert.equal(await page.locator('[data-select^="T"]:not([data-select^="TC"])').count(), 25);
+            assert.equal(await page.locator('[data-select^="N"]').count(), 35);
+            assert.equal(await page.locator('[data-select^="TC"]').count(), 24);
+            assert.equal(await page.locator('[data-select="TC01"]').count(), 0);
+            await page.locator('[data-select="N31"]').click();
+            assert.equal(await page.locator('.card-visual img').first().evaluate(node => getComputedStyle(node).objectFit), 'contain');
+            await next();
+            assert.equal(await page.locator('.recap-zone').count(), 3);
+            assert.equal(await page.locator('.recap-zone').filter({ hasText: 'Церемония' }).locator('.recap-extras .recap-image img').count(), 1);
+            assert.equal(await page.locator('.recap-zone').filter({ hasText: 'Президиум' }).locator('.recap-components .recap-image img').count(), 3);
+            assert.equal(await page.locator('.recap-zone').filter({ hasText: 'Гостевые столы' }).locator('.recap-components .recap-image img').count(), 1);
+            const allContained = await page.locator('.recap-image img').evaluateAll(nodes => nodes.every(node => getComputedStyle(node).objectFit === 'contain'));
+            assert.equal(allContained, true);
+            await page.locator('[data-field="guests"]').fill('67');
+            assert.match(await page.locator('#counts').innerText(), /7 столов/);
+            await page.locator('[data-field="names"]').fill('Анна и Александр');
+            const [download] = await Promise.all([
+              page.waitForEvent('download'),
+              page.locator('[data-download]').click(),
+            ]);
+            const png = await readFile(await download.path());
+            assert.equal(png.subarray(1, 4).toString(), 'PNG');
+            assert.equal(png.readUInt32BE(16), 1080);
+            assert(png.readUInt32BE(20) > 700);
+            assert(download.suggestedFilename().endsWith('.png'));
+            await page.getByRole('button', { name: 'Изменить: Церемония' }).click();
+            assert.match(await page.locator('h1').innerText(), /Зона церемонии/);
+            await page.locator('.step-tab[data-go="4"]').click();
+            assert.equal(await page.locator('[data-field="guests"]').inputValue(), '67');
+            await checkPage(page);
+            assert.deepEqual(errors, []);
+            console.log('Passed', viewport.width, 'px');
+            await context.close();
+          }
+
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+                await test(browser, viewport);
+              }
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          JS
